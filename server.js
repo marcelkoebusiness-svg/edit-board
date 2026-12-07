@@ -1,0 +1,254 @@
+// Edit board server: logins, the board's data, and direct video uploads to Cloudflare R2.
+// Settings come from environment variables (set them in Railway → Variables):
+//   DATABASE_URL            Postgres (Railway fills this in when you add a database)
+//   OWNER_EMAIL, OWNER_PASSWORD   your own login (created on first start)
+//   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET   video storage
+//   POSTER_TOKEN            (optional) lets the Poster on your Mac fetch approved videos
+const express = require("express");
+const crypto = require("crypto");
+const path = require("path");
+const { S3Client, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand,
+        AbortMultipartUploadCommand, GetObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
+const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
+
+const PORT = process.env.PORT || 3000;
+const PART = 16 * 1024 * 1024;                 // upload part size: 16 MB
+const COLLS = new Set(["campaigns", "videos", "tickets", "formats"]);
+
+// ---------- database ----------
+let pool;
+async function db() {
+  if (pool) return pool;
+  if (process.env.PGMEM) {                     // local testing only
+    const { newDb } = require("pg-mem");
+    const mem = newDb(); const { Pool } = mem.adapters.createPg(); pool = new Pool();
+  } else {
+    const { Pool } = require("pg");
+    pool = new Pool({ connectionString: process.env.DATABASE_URL,
+      ssl: /localhost|127\.0\.0\.1|railway\.internal/.test(process.env.DATABASE_URL || "") ? false : { rejectUnauthorized: false } });
+  }
+  await pool.query(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
+    role TEXT NOT NULL, pass TEXT NOT NULL, created TEXT NOT NULL)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, created TEXT NOT NULL)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS docs (coll TEXT NOT NULL, id TEXT NOT NULL, data TEXT, rev BIGINT NOT NULL,
+    deleted BOOLEAN NOT NULL DEFAULT FALSE, PRIMARY KEY (coll, id))`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS files (key TEXT PRIMARY KEY, name TEXT, size BIGINT, type TEXT, by_user TEXT, created TEXT)`);
+  const r = await pool.query("SELECT MAX(rev) AS m FROM docs");
+  REV = Number(r.rows[0].m || 0);
+  return pool;
+}
+let REV = 0;
+const nextRev = () => (REV = Math.max(REV + 1, Date.now()));
+
+// ---------- passwords and sessions ----------
+const hash = (pw, salt = crypto.randomBytes(16).toString("hex")) =>
+  salt + ":" + crypto.scryptSync(String(pw), salt, 64).toString("hex");
+const check = (pw, stored) => {
+  const [salt, h] = String(stored).split(":");
+  const a = Buffer.from(hash(pw, salt).split(":")[1], "hex"), b = Buffer.from(h || "", "hex");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+const newId = () => crypto.randomBytes(9).toString("base64url");
+
+async function ensureOwner() {
+  const { OWNER_EMAIL: email, OWNER_PASSWORD: pw } = process.env;
+  if (!email || !pw) { console.warn("OWNER_EMAIL / OWNER_PASSWORD not set: nobody can log in yet."); return; }
+  const p = await db();
+  const r = await p.query("SELECT id, pass FROM users WHERE email = $1", [email.toLowerCase()]);
+  if (!r.rows.length) {
+    await p.query("INSERT INTO users (id, email, name, role, pass, created) VALUES ($1,$2,$3,$4,$5,$6)",
+      [newId(), email.toLowerCase(), "Marcel", "owner", hash(pw), new Date().toISOString()]);
+    console.log("Owner login created for", email);
+  } else if (!check(pw, r.rows[0].pass)) {          // password changed in Railway → update it
+    await p.query("UPDATE users SET pass = $1, role = 'owner' WHERE id = $2", [hash(pw), r.rows[0].id]);
+  }
+}
+
+function cookies(req) {
+  return Object.fromEntries(String(req.headers.cookie || "").split(/;\s*/).filter(Boolean).map(c => {
+    const i = c.indexOf("="); return [c.slice(0, i), decodeURIComponent(c.slice(i + 1))];
+  }));
+}
+async function who(req) {
+  const t = cookies(req).eb;
+  if (!t) return null;
+  const r = await (await db()).query(
+    "SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = $1", [t]);
+  return r.rows[0] || null;
+}
+const need = role => async (req, res, next) => {
+  try {
+    const u = await who(req);
+    if (!u) return res.status(401).json({ error: "Log in first." });
+    if (role === "owner" && u.role !== "owner") return res.status(403).json({ error: "Only Marcel can do that." });
+    req.user = u; next();
+  } catch (e) { next(e); }
+};
+
+// ---------- R2 ----------
+const r2 = process.env.R2_ACCOUNT_ID || process.env.R2_ENDPOINT ? new S3Client({
+  region: "auto",
+  endpoint: process.env.R2_ENDPOINT || `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+  forcePathStyle: !!process.env.R2_ENDPOINT,
+  credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID || "", secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "" },
+}) : null;
+const BUCKET = process.env.R2_BUCKET || "edit-board-videos";
+const needR2 = (req, res, next) => r2 ? next() : res.status(503).json({ error: "Video storage isn't set up yet (R2 variables missing in Railway)." });
+const safeName = n => String(n || "file").replace(/[^\w.\- ()]+/g, "_").slice(-120) || "file";
+
+// ---------- app ----------
+const app = express();
+app.set("trust proxy", true);
+app.use(express.json({ limit: "2mb" }));
+app.use((req, res, next) => { res.set("X-Content-Type-Options", "nosniff"); next(); });
+
+app.get("/healthz", (req, res) => res.send("ok"));
+
+app.post("/api/login", async (req, res) => {
+  const { email, password } = req.body || {};
+  const r = await (await db()).query("SELECT * FROM users WHERE email = $1", [String(email || "").trim().toLowerCase()]);
+  const u = r.rows[0];
+  if (!u || !check(password, u.pass)) { await new Promise(r => setTimeout(r, 600)); return res.status(401).json({ error: "Wrong email or password." }); }
+  const token = crypto.randomBytes(32).toString("base64url");
+  await (await db()).query("INSERT INTO sessions (token, user_id, created) VALUES ($1,$2,$3)", [token, u.id, new Date().toISOString()]);
+  res.set("Set-Cookie", `eb=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 90}${req.secure ? "; Secure" : ""}`);
+  res.json({ ok: true });
+});
+app.post("/api/logout", async (req, res) => {
+  const t = cookies(req).eb;
+  if (t) await (await db()).query("DELETE FROM sessions WHERE token = $1", [t]);
+  res.set("Set-Cookie", "eb=; Path=/; Max-Age=0").json({ ok: true });
+});
+app.get("/api/me", need(), (req, res) => res.json({ id: req.user.id, name: req.user.name, email: req.user.email, owner: req.user.role === "owner" }));
+
+// people (owner only): add an editor login, list, remove
+app.get("/api/users", need("owner"), async (req, res) => {
+  const r = await (await db()).query("SELECT id, email, name, role, created FROM users ORDER BY created");
+  res.json(r.rows);
+});
+app.post("/api/users", need("owner"), async (req, res) => {
+  const { email, name, password } = req.body || {};
+  if (!/^\S+@\S+\.\S+$/.test(String(email || ""))) return res.status(400).json({ error: "Type a valid email." });
+  if (String(password || "").length < 8) return res.status(400).json({ error: "The password needs at least 8 characters." });
+  try {
+    await (await db()).query("INSERT INTO users (id, email, name, role, pass, created) VALUES ($1,$2,$3,'editor',$4,$5)",
+      [newId(), email.trim().toLowerCase(), String(name || "Editor").trim().slice(0, 60), hash(password), new Date().toISOString()]);
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: "There's already a login with that email." }); }
+});
+app.delete("/api/users/:id", need("owner"), async (req, res) => {
+  const p = await db();
+  await p.query("DELETE FROM users WHERE id = $1 AND role <> 'owner'", [req.params.id]);
+  await p.query("DELETE FROM sessions WHERE user_id = $1", [req.params.id]);
+  res.json({ ok: true });
+});
+
+// board data: everything changed since a revision (the page asks every few seconds)
+app.get("/api/sync", need(), async (req, res) => {
+  const since = Number(req.query.since || 0);
+  const r = await (await db()).query("SELECT coll, id, data, rev, deleted FROM docs WHERE rev > $1 ORDER BY rev", [since]);
+  res.json({ rev: REV, docs: r.rows.map(d => ({ c: d.coll, id: d.id, rev: Number(d.rev), del: d.deleted, data: d.deleted ? null : JSON.parse(d.data) })) });
+});
+// write one document: op = set | update | delete | add
+app.post("/api/doc", need(), async (req, res) => {
+  const { coll, id: givenId, op, data } = req.body || {};
+  if (!COLLS.has(coll)) return res.status(400).json({ error: "Unknown collection." });
+  if (req.user.role !== "owner" && !(coll === "videos" && op === "update")) return res.status(403).json({ error: "Only Marcel can do that." });
+  const id = op === "add" ? newId() : String(givenId || "");
+  if (!id || id.length > 80) return res.status(400).json({ error: "Missing id." });
+  const p = await db();
+  const cur = (await p.query("SELECT data, deleted FROM docs WHERE coll = $1 AND id = $2", [coll, id])).rows[0];
+  let next;
+  if (op === "delete") next = null;
+  else if (op === "update") {
+    if (!cur || cur.deleted) return res.status(404).json({ error: "That item doesn't exist anymore." });
+    next = { ...JSON.parse(cur.data), ...data };
+  } else next = data || {};
+  const json = next === null ? null : JSON.stringify(next);
+  if (json && json.length > 900000) return res.status(413).json({ error: "Too much text in one item." });
+  const rev = nextRev();
+  if (cur) await p.query("UPDATE docs SET data = $1, rev = $2, deleted = $3 WHERE coll = $4 AND id = $5", [json, rev, next === null, coll, id]);
+  else await p.query("INSERT INTO docs (coll, id, data, rev, deleted) VALUES ($1,$2,$3,$4,$5)", [coll, id, json, rev, next === null]);
+  res.json({ ok: true, id, rev });
+});
+
+// uploads straight from the browser to R2, in parts (big videos are fine)
+app.post("/api/upload/start", need(), needR2, async (req, res) => {
+  const { name, type, size } = req.body || {};
+  const n = Number(size);
+  if (!(n > 0) || n > 20 * 1024 ** 3) return res.status(400).json({ error: "That file size isn't supported (max 20 GB)." });
+  const d = new Date();
+  const key = `u/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${newId()}/${safeName(name)}`;
+  const up = await r2.send(new CreateMultipartUploadCommand({ Bucket: BUCKET, Key: key, ContentType: String(type || "application/octet-stream") }));
+  const count = Math.max(1, Math.ceil(n / PART));
+  const urls = await Promise.all(Array.from({ length: count }, (_, i) =>
+    getSignedUrl(r2, new UploadPartCommand({ Bucket: BUCKET, Key: key, UploadId: up.UploadId, PartNumber: i + 1 }), { expiresIn: 6 * 3600 })));
+  await (await db()).query("INSERT INTO files (key, name, size, type, by_user, created) VALUES ($1,$2,$3,$4,$5,$6)",
+    [key, String(name || ""), n, String(type || ""), req.user.id, d.toISOString()]);
+  res.json({ key, uploadId: up.UploadId, partSize: PART, urls });
+});
+app.post("/api/upload/complete", need(), needR2, async (req, res) => {
+  const { key, uploadId, parts } = req.body || {};
+  await r2.send(new CompleteMultipartUploadCommand({ Bucket: BUCKET, Key: key, UploadId: uploadId,
+    MultipartUpload: { Parts: (parts || []).map(p => ({ PartNumber: p.n, ETag: p.etag })).sort((a, b) => a.PartNumber - b.PartNumber) } }));
+  res.json({ ok: true, key });
+});
+app.post("/api/upload/abort", need(), needR2, async (req, res) => {
+  const { key, uploadId } = req.body || {};
+  await r2.send(new AbortMultipartUploadCommand({ Bucket: BUCKET, Key: key, UploadId: uploadId })).catch(() => {});
+  await (await db()).query("DELETE FROM files WHERE key = $1", [key]);
+  res.json({ ok: true });
+});
+// watch or download a file: a short-lived link straight to R2
+async function fileLink(req, res) {
+  const key = req.params.key.join ? req.params.key.join("/") : req.params.key;
+  const f = (await (await db()).query("SELECT name FROM files WHERE key = $1", [key])).rows[0];
+  if (!f) return res.status(404).send("Not found");
+  const dl = req.query.dl ? `attachment; filename="${safeName(f.name)}"` : undefined;
+  const url = await getSignedUrl(r2, new GetObjectCommand({ Bucket: BUCKET, Key: key, ResponseContentDisposition: dl }), { expiresIn: 3 * 3600 });
+  res.redirect(302, url);
+}
+app.get("/f/*key", need(), needR2, fileLink);
+app.get("/_blob/*key", need(), needR2, fileLink);
+
+// the Poster on Marcel's Mac: list approved videos and mark them as taken (needs POSTER_TOKEN)
+const posterAuth = (req, res, next) => {
+  const t = process.env.POSTER_TOKEN, got = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  if (!t || got.length !== t.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(t))) return res.status(401).json({ error: "Wrong Poster token." });
+  next();
+};
+app.get("/api/poster/ready", posterAuth, needR2, async (req, res) => {
+  const p = await db();
+  const vids = (await p.query("SELECT id, data FROM docs WHERE coll = 'videos' AND deleted = FALSE")).rows.map(r => ({ id: r.id, ...JSON.parse(r.data) }));
+  const camps = Object.fromEntries((await p.query("SELECT id, data FROM docs WHERE coll = 'campaigns' AND deleted = FALSE")).rows.map(r => [r.id, JSON.parse(r.data).name]));
+  const out = [];
+  for (const v of vids) {
+    if (v.status !== "done" || v.archived || v.posterTaken) continue;
+    const m = String(v.link || "").match(/\/f\/(u\/.+)$/);
+    if (!m) continue;
+    const key = decodeURIComponent(m[1]);
+    const f = (await p.query("SELECT name FROM files WHERE key = $1", [key])).rows[0];
+    const ext = (String(f && f.name || "").match(/\.(mp4|mov|m4v)$/i) || [".mp4"])[0].toLowerCase();
+    const url = await getSignedUrl(r2, new GetObjectCommand({ Bucket: BUCKET, Key: key }), { expiresIn: 3 * 3600 });
+    out.push({ id: v.id, campaign: camps[v.campaign] || v.campaign, name: String(v.name || "video") + ext, url });
+  }
+  res.json({ videos: out });
+});
+app.post("/api/poster/taken", posterAuth, async (req, res) => {
+  const p = await db();
+  for (const id of (req.body && req.body.ids) || []) {
+    const cur = (await p.query("SELECT data FROM docs WHERE coll = 'videos' AND id = $1 AND deleted = FALSE", [String(id)])).rows[0];
+    if (!cur) continue;
+    const d = { ...JSON.parse(cur.data), posterTaken: new Date().toISOString() };
+    await p.query("UPDATE docs SET data = $1, rev = $2 WHERE coll = 'videos' AND id = $3", [JSON.stringify(d), nextRev(), String(id)]);
+  }
+  res.json({ ok: true });
+});
+
+app.use(express.static(path.join(__dirname, "public"), { index: "index.html", maxAge: 0 }));
+app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: "Something went wrong on the server." }); });
+
+(async () => {
+  await db(); await ensureOwner();
+  app.listen(PORT, () => console.log(`Edit board running on port ${PORT}`));
+})().catch(e => { console.error(e); process.exit(1); });

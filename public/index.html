@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script>try{var L=localStorage.getItem("eb.look");if(!L){var h=new Date().getHours();L=(h>=19||h<7)?"night":"day"}document.documentElement.dataset.look=L}catch(e){document.documentElement.dataset.look="day"}</script>
+<style>
+/* VOICE: calm work tool, same look as Marcel's Poster app
+   IDEA: a review queue: three counters, three lanes, one card at a time
+   PICTURE: the board itself
+   COLOUR and TYPE: white/black with one green for "needs you", red for late; Geist
+   LAYOUT: one column page, 1180px max; lanes stack on a phone */
+/* Same two looks as the Poster: day = B "Chrome lab" (silver, black, electric lime), night = A "Mission control" (deep navy, glowing cyan, glass) */
+:root{color-scheme:light;--font:Sora,-apple-system,sans-serif;
+  --bg:#eef1f5;--bgimg:linear-gradient(180deg,#f4f6f9,#e6eaf0);--grid:radial-gradient(rgba(11,13,16,.07) 1px,transparent 1.5px);--gridsize:22px 22px;
+  --ink:#0b0d10;--mid:#5f6875;--faint:#8a93a0;--line:rgba(11,13,16,.1);--soft:#e9edf2;--card:#ffffff;--cardshadow:0 1px 0 #fff inset,0 18px 40px -26px rgba(20,30,50,.35);
+  --go:#0b0d10;--go-ink:#c8ff2e;--go-soft:#efffc9;--go-text:#3f7300;--bad:#c4202f;--bad-soft:#fdecee;--warn:#8a5a00;--glow:none}
+:root[data-look=night]{color-scheme:dark;--font:"Space Grotesk",-apple-system,sans-serif;
+  --bg:#070c16;--bgimg:radial-gradient(1200px 600px at 80% -10%,#12305a 0%,rgba(18,48,90,0) 60%),radial-gradient(900px 500px at 0% 110%,#0d3b3a 0%,rgba(13,59,58,0) 60%),#060a12;
+  --grid:linear-gradient(rgba(120,200,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(120,200,255,.05) 1px,transparent 1px);--gridsize:48px 48px;
+  --ink:#e8f1ff;--mid:#8aa3c2;--faint:#5d7391;--line:rgba(120,200,255,.16);--soft:rgba(77,232,255,.07);--card:rgba(14,26,46,.78);--cardshadow:none;
+  --go:#4de8ff;--go-ink:#041018;--go-soft:rgba(77,232,255,.12);--go-text:#4de8ff;--bad:#ff5d73;--bad-soft:rgba(255,93,115,.12);--warn:#ffb44d;--glow:0 0 18px rgba(77,232,255,.35)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bgimg);background-attachment:fixed;color:var(--ink);font:15px/1.45 var(--font);overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;background-image:var(--grid);background-size:var(--gridsize);pointer-events:none;z-index:0}
+main,.pbar{position:relative;z-index:1}
+.tile,.card,.big,.box,.tref,.tclip,.fpick,.camp{box-shadow:var(--cardshadow);backdrop-filter:blur(8px)}
+.lookbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center}
+.lookbtn .sun{display:none}:root[data-look=night] .lookbtn .sun{display:block}:root[data-look=night] .lookbtn .moon{display:none}
+:root[data-look=night] .primary,:root[data-look=night] .newt{background:linear-gradient(135deg,#4de8ff,#2f7bff);color:#041018;box-shadow:0 8px 30px rgba(47,123,255,.4)}
+:root:not([data-look=night]) .newt{background:#0b0d10;color:#c8ff2e}
+:root[data-look=night] .bgo{background:linear-gradient(135deg,#3dffa8,#1fbf7a);color:#03140c}
+:root[data-look=night] .bopen{background:linear-gradient(135deg,#4de8ff,#2f7bff);color:#041018}
+:root[data-look=night] .panel{background:#0a1322;border-color:var(--line)}
+:root[data-look=night] .veil{background:rgba(2,6,14,.7)}
+:root[data-look=night] .big{border-color:rgba(77,232,255,.45);box-shadow:0 0 28px rgba(77,232,255,.12)}
+:root:not([data-look=night]) .big{border-color:rgba(11,13,16,.85)}
+:root[data-look=night] h1,:root[data-look=night] .turn{text-shadow:0 0 30px rgba(77,232,255,.25)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+a{color:var(--go-text)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:1180px;margin:0 auto;padding:36px max(4vw,16px) 60px;display:flex;flex-direction:column;gap:22px}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.05}
+.who{color:var(--mid);font-size:14px}
+.primary{margin-left:auto;border:0;background:var(--ink);color:var(--bg);font-weight:600;border-radius:12px;padding:11px 18px;min-height:44px}
+.ghost{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 13px;font-weight:500;min-height:40px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tile{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:16px 18px;display:flex;align-items:baseline;gap:10px;text-align:left;flex-wrap:wrap}
+.tile b{font-size:36px;line-height:1;font-weight:700}
+.tile span{font-weight:600}
+.tile small{margin-left:auto;font-size:13px;color:var(--mid)}
+.tile.mine{border:2px solid var(--go);background:var(--go-soft);padding:15px 17px}
+.tile.mine b,.tile.mine small{color:var(--go-text)}
+.tile small.late{color:var(--bad);font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:500;min-height:36px}
+.chip i{font-style:normal;color:var(--mid)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true] i{color:inherit;opacity:.7}
+.camp{border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}
+.camp a.lk{border:1px solid var(--line);border-radius:9px;padding:6px 10px;color:var(--ink);text-decoration:none;font-weight:500}
+.camp p{margin:0;color:var(--mid);flex:1 1 260px;white-space:pre-line}
+.today{margin:0;background:var(--go-soft);color:var(--go-text);border-radius:12px;padding:12px 16px;font-weight:600}
+.batches{display:flex;flex-direction:column;gap:6px;width:100%}
+.batch{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;border-top:1px solid var(--line);padding-top:8px}
+.batch b{font-weight:600}.batch .ok{color:var(--go-text);font-weight:600}
+@media(max-width:700px){.tiles{grid-template-columns:1fr}}
+</style>
+<style>
+.sw{display:inline-flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
+.sw button{border:0;background:var(--bg);font-weight:700;padding:9px 14px;min-height:42px}
+.sw button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.turn{margin:0;font-size:clamp(30px,6vw,40px);font-weight:700;letter-spacing:-.02em;line-height:1.05}
+.big{border:2px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px;background:var(--card)}
+.big.red{border:3px solid #d92d20}.big.blk{border:3px solid var(--ink)}.big.coach{border:3px solid #5865f2}
+.big .row1{display:flex;gap:16px;align-items:center}
+.thumb{width:64px;height:112px;border-radius:12px;background:#1d2a3a;flex:none;display:grid;place-items:center;text-decoration:none}
+.big .nm{font-size:20px;font-weight:700;overflow-wrap:anywhere}
+.lbl{font-weight:700;border-radius:8px;padding:6px 10px;align-self:flex-start;font-size:15px}
+.lbl.red{background:#d92d20;color:#fff}.lbl.blk{background:var(--ink);color:var(--bg)}.lbl.grey{background:var(--soft)}
+.big .tl{color:var(--mid);font-size:15px}.big .tl.late{color:#d92d20;font-weight:700}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bgo,.bno,.bopen{border:0;color:#fff;font-size:19px;font-weight:700;border-radius:16px;padding:18px;min-height:60px}
+.bgo{background:#0f8a4a}.bno{background:#d92d20}.bopen{background:var(--ink);color:var(--bg);padding:14px 22px;margin-left:auto}
+.quiet{color:var(--mid);font-size:15px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.quiet button{border:0;background:none;color:var(--go-text);text-decoration:underline;padding:6px 4px;font-size:15px}
+.step{display:flex;flex-direction:column;gap:8px;font-weight:700;font-size:17px}
+.bigin{border:3px solid var(--ink);border-radius:14px;padding:14px;font-size:18px;background:var(--bg);color:var(--ink)}
+.linkbtn{display:flex;justify-content:space-between;border:2px solid var(--ink);border-radius:14px;padding:14px 16px;color:var(--ink);text-decoration:none;font-weight:700;font-size:17px}
+.tpanel{width:min(980px,96vw)!important;max-height:94vh}
+.login{max-width:420px;margin:8vh auto;display:flex;flex-direction:column;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--cardshadow)}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px dashed var(--line);border-radius:16px;padding:26px;text-align:center;cursor:pointer;background:var(--soft)}
+.drop b{font-size:18px}.drop span{color:var(--mid);font-size:14px}
+.drop.over,.drop:hover{border-color:var(--go);background:var(--go-soft)}
+.prog{display:block;height:6px;border-radius:9px;background:var(--line);overflow:hidden;min-width:120px;flex:1}.prog i{display:block;height:100%;background:var(--go);transition:width .3s}
+.fbar,.tref,.tclips,.tpanel>.trow,.tpanel>*{flex-shrink:0}
+.tref.compact{border-color:#0f8a4a}.tref .tmini.fph,.tref .tmini{flex:none;width:56px;height:80px;border-radius:10px;object-fit:cover;background:#1e293b;font-size:24px}
+.fbar{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x mandatory}
+.fcard{position:relative;flex:0 0 170px;scroll-snap-align:start}
+.fpick{width:100%;display:flex;flex-direction:column;gap:4px;text-align:left;border:2px solid var(--line);border-radius:14px;padding:10px;background:var(--bg);color:var(--ink);cursor:pointer}
+.fpick:hover{border-color:var(--ink)}.fcard.on .fpick{border-color:#0f8a4a;cursor:default}
+.fpick video,.fph{width:100%;height:90px;border-radius:10px;background:#1e293b;object-fit:cover;display:flex;align-items:center;justify-content:center;color:#fff;font-size:34px;font-weight:700}
+.fname{font-weight:700;font-size:16px}.fmeta{font-size:12px;color:var(--mid);min-height:1em}
+.fdel{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;width:26px;height:26px;cursor:pointer}
+.saved{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.saved b{width:100%}
+.schip{background:var(--soft,#f1f1f1);border-radius:999px;padding:4px 10px;font-size:13px}
+.check{display:flex;gap:8px;align-items:center;font-weight:600}
+.tpanel h4{margin:6px 0 0;font-size:20px}
+.tref{border:2px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.trow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tname{font-size:18px;font-weight:700;border:0;border-bottom:2px dashed var(--line);background:none;color:var(--ink);padding:4px 2px;flex:1}
+.tin{flex:1 1 300px}.tup{cursor:pointer;display:inline-flex;align-items:center}
+.tvid{width:140px;height:250px;border-radius:12px;background:#000;object-fit:cover}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.tq{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--mid);flex:1 1 200px}
+.tq span{font-weight:600}
+.tref>.tq,.tgrid .tq{flex:none}
+.tsel,.tin2{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px;font-size:16px}
+.tsel.tag{font-weight:600}
+.tclips{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.tclip{display:flex;gap:12px;border:1px solid var(--line);border-radius:14px;padding:10px;align-items:flex-start}
+.tclip .thumb{width:54px;height:96px}
+.cname{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.tfoot{position:sticky;bottom:-24px;background:var(--bg);border-top:1px solid var(--line);padding:14px 0 4px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.tfoot .bgo{margin-left:auto}.tfoot .bgo:disabled{opacity:.45;cursor:default}
+.newt{margin-left:auto;border:0;background:#0f8a4a;color:#fff;font-size:18px;font-weight:700;border-radius:14px;padding:14px 22px;min-height:52px;cursor:pointer}
+.newt:hover{background:#0c7a41}
+.tneed{color:#d92d20;font-weight:600}
+.linkish{border:0;background:none;color:var(--go-text);text-decoration:underline;padding:6px 2px}
+.fixnote{background:#d92d20;color:#fff;border-radius:14px;padding:14px 16px;font-size:18px;font-weight:600;white-space:pre-line}
+.pbar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px max(4vw,16px)}
+.pbar b{margin-right:10px;font-size:16px}
+.pbar a{padding:7px 12px;border-radius:9px;color:var(--mid);text-decoration:none;font-weight:500}
+.pbar a:hover{color:var(--ink);background:rgba(127,127,127,.12)}
+.pbar a[aria-current]{color:var(--ink);background:rgba(127,127,127,.12)}
+</style>
+<nav class="pbar" id="pbar" aria-label="Poster" hidden><b>Poster</b>
+  <a href="http://127.0.0.1:8765/">Home</a><a href="http://127.0.0.1:8765/post">Posting</a><a href="http://127.0.0.1:8765/calendar">Calendar</a><a href="http://127.0.0.1:8765/stories">Stories</a><a href="http://127.0.0.1:8765/variations">Variations</a><a aria-current="page">Edit board</a>
+</nav>
+<main>
+  <div class="top">
+    <h1 class="turn" id="turn">Your turn</h1>
+    <div class="sw" id="sw" role="group" aria-label="Test as" hidden><button type="button" data-role="me" aria-pressed="true">Me</button><button type="button" data-role="editor" aria-pressed="false">Editor</button></div>
+    <button type="button" class="newt" id="addBtn" hidden>+ New editing ticket</button>
+    <button type="button" class="ghost" id="peopleBtn" hidden>Logins</button>
+    <button type="button" class="ghost" id="logoutBtn" title="Log out"><span id="who"></span> · Log out</button>
+    <button type="button" class="lookbtn" id="lookBtn" aria-label="Switch day or night look" title="Day or night look"><svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  </div>
+  <p id="status" class="who" hidden></p>
+  <div id="simple" style="display:flex;flex-direction:column;gap:16px"></div>
+  <p class="quiet" id="quiet"></p>
+  <div id="full" hidden style="display:contents">
+  <div class="top"><h2 style="margin:0;font-size:22px">All videos</h2><span class="who" id="who"></span>
+    <button type="button" class="ghost" id="asEditor" hidden>View as editor</button><button type="button" class="ghost" id="backSimple" style="margin-left:auto">Back to Your turn</button></div>
+
+  <p class="today" id="today" hidden></p>
+  <div class="tiles" id="tiles"></div>
+  <div class="chips" id="chips" role="group" aria-label="Campaign"></div>
+  <div class="camp" id="camp" hidden></div>
+
+  <style>
+  .lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+  .lane{display:flex;flex-direction:column;gap:8px;border-radius:14px;padding:10px}
+  .lane.mine{background:var(--go-soft)}
+  .lane h2{margin:0 0 2px;font-size:13px;font-weight:600;color:var(--mid);text-transform:uppercase;letter-spacing:.06em;display:flex;justify-content:space-between}
+  .lane.mine h2{color:var(--go-text)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:3px;text-align:left;width:100%}
+  .card .r{display:flex;justify-content:space-between;gap:8px}
+  .card b{font-weight:600;overflow-wrap:anywhere}
+  .card b em{font-style:normal;font-weight:400;color:var(--mid)}
+  .card .c{font-size:12px;color:var(--mid);white-space:nowrap}
+  .card .t{font-size:13px;color:var(--mid)}
+  .card .q{font-size:13px;color:var(--ink);opacity:.85}
+  .card.late{border:1.5px solid var(--bad)}
+  .card.late .t{color:var(--bad);font-weight:600}
+  .card.hot{border:1.5px solid var(--go)}
+  .card .pri{font-size:12px;font-weight:700;color:#fff;background:var(--bad);border-radius:5px;padding:1px 6px;align-self:flex-start}
+  .card.wait{opacity:.55}
+  .card.prio{border:1.5px solid var(--bad)}
+  .empty{color:var(--faint);font-size:14px;padding:6px 2px}
+  .more{border:0;background:none;color:var(--go-text);text-align:left;padding:4px 2px;font-size:14px}
+  .foot{border-top:1px solid var(--line);padding-top:16px;color:var(--mid);font-size:14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .foot button{border:0;background:none;color:var(--go-text);text-decoration:underline;padding:4px}
+  .done{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+  @media(max-width:760px){.lanes{grid-template-columns:1fr}}
+  </style>
+  <div class="lanes" id="lanes"></div>
+  <div class="foot" id="foot"></div>
+  <section id="doneBox" hidden>
+    <div class="top" style="margin-bottom:10px"><h2 style="margin:0;font-size:18px" id="doneTitle">Approved</h2>
+      <button type="button" class="ghost" id="copyDone" style="margin-left:auto" hidden>Copy links for Discord</button></div>
+    <div class="done" id="done"></div>
+  </section>
+  </div>
+</main>
+
+<style>
+.veil{position:fixed;inset:0;background:rgb(0 0 0 / .35);display:flex;justify-content:flex-end;z-index:20}
+.panel{background:var(--bg);width:min(560px,100%);height:100%;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:16px;box-shadow:-10px 0 40px rgb(0 0 0 / .15)}
+.panel.center{margin:auto;height:auto;max-height:92vh;border-radius:18px;width:min(520px,94vw)}
+.veil.mid{justify-content:center;align-items:center}
+.ph{display:flex;align-items:flex-start;gap:12px}
+.ph h3{margin:0;font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.x{margin-left:auto;border:0;background:var(--soft);width:40px;height:40px;border-radius:10px;font-size:20px;flex:none}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{background:var(--soft);border-radius:6px;padding:3px 9px;font-size:13px}
+.tag.g{background:var(--go-soft);color:var(--go-text);font-weight:600}
+.tag.r{background:var(--bad-soft);color:var(--bad);font-weight:600}
+.file{border:1px solid var(--line);border-radius:10px;padding:11px 13px;color:var(--ink);text-decoration:none;display:flex;justify-content:space-between;gap:10px}
+.file.new{border:1.5px solid var(--go);font-weight:600}
+.box{background:var(--soft);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.box b{font-weight:600}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--mid)}
+label.f input,label.f textarea,label.f select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 11px;font-size:16px;color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.go{border:0;background:var(--go);color:var(--go-ink);font-weight:600;border-radius:10px;padding:11px 18px;min-height:44px}
+.alt{border:1px solid var(--ink);background:var(--bg);font-weight:600;border-radius:10px;padding:11px 18px;min-height:44px}
+.hint{font-size:13px;color:var(--mid)}
+.copyname{font-weight:600;color:var(--ink);background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:6px 9px;display:inline-flex;gap:8px;align-items:center}
+.copyname button{border:0;background:none;color:var(--go-text);padding:2px 4px}
+.hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.hist li{display:flex;gap:12px}
+.hist li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--faint);margin-top:7px;flex:none}
+.hist li.k-review::before{background:var(--go)}.hist li.k-revision::before{background:#c99a2e}.hist li.k-approved::before{background:var(--go)}
+.hist p{margin:0;white-space:pre-line}
+.danger{border:0;background:none;color:var(--bad);text-decoration:underline;align-self:flex-start;padding:4px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;font-weight:500}
+</style>
+<div id="veil" class="veil" hidden></div>
+<div id="toast" class="toast" hidden></div>
+
+<style>
+.checks{display:flex;flex-direction:column;gap:8px}
+.checks label{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--ink)}
+.checks input{width:20px;height:20px;margin:1px 0 0;flex:none}
+.waitbox{background:var(--bad-soft);color:var(--bad);border-radius:12px;padding:12px 14px;font-weight:500}
+</style>
+<script>
+// Connects the board to its own server (instead of claude.ai): data, login, uploads.
+(() => {
+  let rev = 0, store = {}, subs = {}, me = null, polling = false, lastOk = Date.now(), synced = false;
+  const snap = c => ({docs: Object.entries(store[c] || {}).map(([id, data]) => ({id, data: () => data})), metadata: {fromCache: false}});
+  const emit = c => (subs[c] || []).forEach(f => { try { f(snap(c)); } catch (e) { console.error(e); } });
+  async function sync() {
+    try {
+      const r = await fetch("/api/sync?since=" + rev, {credentials: "same-origin"});
+      if (r.status === 401) { location.reload(); return; }
+      const j = await r.json(); const changed = new Set();
+      for (const d of j.docs) { store[d.c] ??= {}; if (d.del) delete store[d.c][d.id]; else store[d.c][d.id] = d.data; changed.add(d.c); rev = Math.max(rev, d.rev); }
+      rev = Math.max(rev, j.rev || 0); lastOk = Date.now(); window.__offline?.(false);
+      if (!synced) { synced = true; Object.keys(subs).forEach(c => changed.add(c)); }
+      changed.forEach(emit);
+    } catch (e) { if (Date.now() - lastOk > 15000) window.__offline?.(true); }
+  }
+  function loop() { if (polling) return; polling = true; const tick = async () => { await sync(); setTimeout(tick, document.hidden ? 15000 : 3000); }; tick(); }
+  async function write(coll, id, op, data) {
+    const r = await fetch("/api/doc", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({coll, id, op, data})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || "Couldn't save"); e.code = r.status === 413 ? "quota_exceeded" : "write_failed"; throw e; }
+    await sync(); return j.id;
+  }
+  const split = p => { const [c, id] = String(p).split("/"); return [c, id]; };
+  const db = {
+    doc: p => { const [c, id] = split(p); return {
+      set: d => write(c, id, "set", d), update: d => write(c, id, "update", d), delete: () => write(c, id, "delete") }; },
+    collection: c => ({
+      onSnapshot: (f) => { (subs[c] ??= []).push(f); if (synced) setTimeout(() => f(snap(c)), 0); loop(); return () => {}; },
+      add: async d => { const id = await write(c, null, "add", d); return db.doc(c + "/" + id); } }),
+  };
+  // upload one file straight to storage, in parts; onProgress(0..1)
+  async function upload(file, onProgress) {
+    const post = (u, b) => fetch(u, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b)}).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Upload failed"); return j; });
+    const s = await post("/api/upload/start", {name: file.name, type: file.type, size: file.size});
+    const done = new Array(s.urls.length).fill(0), parts = [];
+    const sendPart = (i, tries = 0) => new Promise((ok, bad) => {
+      const blob = file.slice(i * s.partSize, Math.min(file.size, (i + 1) * s.partSize));
+      const x = new XMLHttpRequest(); x.open("PUT", s.urls[i]);
+      x.upload.onprogress = e => { done[i] = e.loaded; onProgress?.(done.reduce((a, b) => a + b, 0) / file.size); };
+      x.onload = () => { if (x.status >= 200 && x.status < 300) { done[i] = blob.size; parts.push({n: i + 1, etag: x.getResponseHeader("ETag")}); ok(); } else x.onerror(); };
+      x.onerror = () => { done[i] = 0; tries < 4 ? setTimeout(() => sendPart(i, tries + 1).then(ok, bad), 1500 * (tries + 1)) : bad(new Error("Upload failed. Check your internet and try again.")); };
+      x.send(blob);
+    });
+    let next = 0; const worker = async () => { while (next < s.urls.length) await sendPart(next++); };
+    try { await Promise.all([worker(), worker(), worker()]); }
+    catch (e) { post("/api/upload/abort", {key: s.key, uploadId: s.uploadId}).catch(() => {}); throw e; }
+    await post("/api/upload/complete", {key: s.key, uploadId: s.uploadId, parts});
+    onProgress?.(1);
+    return {id: s.key, url: "/f/" + s.key};
+  }
+  window.ebUpload = upload;
+  window.ebFileUrl = key => location.origin + "/f/" + key;
+  window.claude = {use: async name => {
+    if (name === "db") return db;
+    if (name === "user") { if (!me) { const r = await fetch("/api/me"); if (r.status === 401) { window.__login?.(); return null; } me = await r.json(); window.__me = me; } return {isOwner: async () => !!me.owner}; }
+    if (name === "assets") return {upload: f => upload(f)};
+    return null;
+  }};
+})();
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = u => { const t = String(u || "").trim(); return /^https:\/\//i.test(t) || t.startsWith(location.origin + "/f/") ? t : ""; };
+const H = 3600e3, DAY = 24 * H;
+let db = null, me = {owner: false}, viewAsEditor = false;
+let camps = [], vids = [], pick = "all", openId = null, showList = null, expanded = {};
+let loaded = {c: false, v: false}, tickets = {}, formats = {};
+
+const OPEN = ["todo", "editing", "review", "revision"];
+function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2400); }
+function ago(ms) { const m = Math.round(ms / 60000); if (m < 60) return `${Math.max(m, 1)} min`; const h = Math.round(m / 60); return h < 48 ? `${h} h` : `${Math.round(h / 24)} days`; }
+function dueText(v) { const d = new Date(v.due).getTime() - Date.now(); return d >= 0 ? `due in ${ago(d)}` : `${ago(-d)} late`; }
+const isLate = v => ["todo", "editing", "revision"].includes(v.status) && new Date(v.due).getTime() < Date.now();
+const camp = id => camps.find(c => c.id === id) || {};
+const campName = id => camp(id).name || "?";
+const reviewer = () => me.owner && !viewAsEditor;
+const fileName = v => `${campName(v.campaign)} ${v.name} v${(v.version || 0) + 1}`.toLowerCase();
+const live = () => vids.filter(v => !v.archived);
+// a "do first" video that others in its campaign + batch wait for, until Marcel approved it
+function blocker(v) {
+  if (v.demoId) {   // waits until Marcel approved the demo it uses
+    const d = vids.find(x => x.id === v.demoId);
+    if (d && d.priority && OPEN.includes(d.status)) return d;
+  }
+  if (v.blocks || v.kind === "demo") return null;
+  return live().find(b => b.blocks && b.campaign === v.campaign && (b.batch || "") === (v.batch || "") && OPEN.includes(b.status)) || null;
+}
+const byPrio = (a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || (blocker(a) ? 1 : 0) - (blocker(b) ? 1 : 0) || a.due.localeCompare(b.due);
+const checklist = id => String(camp(id).checklist || "").split("\n").map(s => s.trim()).filter(Boolean);
+
+// ---------- render: simple "Your turn" view ----------
+let showAll = false;
+function render() {
+  const R = reviewer();
+  $("#sw").hidden = !me.owner;
+  $("#pbar").hidden = !me.owner;
+  $("#addBtn").hidden = !me.owner;
+  for (const b of document.querySelectorAll("#sw button")) b.setAttribute("aria-pressed", String((b.dataset.role === "editor") === viewAsEditor));
+  $("#full").hidden = !showAll; $("#simple").hidden = showAll; $("#quiet").hidden = showAll; $("#turn").hidden = showAll;
+  if (showAll) { renderFull(); return; }
+  const all = live();
+  const left = v => { const d = new Date(v.due).getTime() - Date.now(); return d >= 0 ? `${ago(d)} left` : `${ago(-d)} late`; };
+  const thumb = v => safeUrl(v.link) ? `<a class="thumb" href="${esc(safeUrl(v.link))}" target="_blank" rel="noopener" aria-label="Watch ${esc(v.name)}"><svg width="22" height="22" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>` : `<span class="thumb" aria-hidden="true"></span>`;
+  let mine, html;
+  if (R) {
+    const review = all.filter(v => v.status === "review").sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || (a.sentAt || "").localeCompare(b.sentAt || ""));
+    const coach = all.filter(v => v.status === "coach").sort((a, b) => (a.approvedAt || "").localeCompare(b.approvedAt || ""));
+    mine = review.length + coach.length;
+    html = review.map(v => `<div class="big blk"><div class="row1">${thumb(v)}<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+        <span class="nm">${esc(v.name)}</span><b>Watch it. Is it good?</b><span class="tl">${esc(campName(v.campaign))}${v.round ? " · fixed version" : ""}</span></div></div>
+        <div class="two"><button type="button" class="bgo" data-quick="approve" data-id="${esc(v.id)}">Good</button><button type="button" class="bno" data-fix="${esc(v.id)}">Fix it</button></div></div>`).join("")
+      + coach.map(v => `<div class="big coach"><div class="row1">${thumb(v)}<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+        <span class="nm">${esc(v.name)}</span><b>What did the coach say?</b><span class="tl">${esc(campName(v.campaign))}</span></div></div>
+        <div class="two"><button type="button" class="bgo" data-quick="coachok" data-id="${esc(v.id)}">Coach: good</button><button type="button" class="bno" data-fix="${esc(v.id)}" data-coach="1">Coach: fix it</button></div></div>`).join("");
+    const working = all.filter(v => ["todo", "editing", "revision"].includes(v.status)).length, ready = all.filter(v => v.status === "done").length;
+    $("#quiet").innerHTML = `Editor is working on: ${working} · Ready to post: ${ready} ·
+      ${coach.length ? `<button type="button" id="copyCoach">Copy links for Discord</button> ·` : ""} <button type="button" id="openAll">All videos and settings</button>`;
+  } else {
+    const work = all.filter(v => ["todo", "editing", "revision"].includes(v.status) && !blocker(v))
+      .sort((a, b) => (b.status === "revision" ? 1 : 0) - (a.status === "revision" ? 1 : 0) || (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || a.due.localeCompare(b.due));
+    mine = work.length;
+    html = work.map(v => {
+      const fix = v.status === "revision" ? (v.history || []).filter(h => h.kind === "revision").at(-1) : null;
+      const cls = fix ? "red" : v.priority ? "blk" : "";
+      const lab = fix ? `<span class="lbl red">FIX: ${esc(fix.text.slice(0, 60))}${fix.text.length > 60 ? "…" : ""}</span>` : v.priority ? `<span class="lbl blk">DO THIS FIRST</span>` : `<span class="lbl grey">NEW</span>`;
+      return `<div class="big ${cls}"><div class="row1"><span class="thumb" aria-hidden="true"></span><div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+        <span class="nm">${esc(v.name)}</span>${lab}<span class="tl ${isLate(v) ? "late" : ""}">${esc(campName(v.campaign))} · ${esc(left(v))}</span></div>
+        <button type="button" class="bopen" data-open="${esc(v.id)}">Open</button></div></div>`;
+    }).join("");
+    const waitingDemo = all.filter(v => ["todo", "editing", "revision"].includes(v.status) && blocker(v)).length;
+    const waiting = all.filter(v => v.status === "review").length;
+    const week = all.filter(v => ["coach", "done"].includes(v.status) && Date.now() - new Date(v.approvedAt || v.doneAt || 0).getTime() < 7 * DAY).length;
+    $("#quiet").innerHTML = `Waiting for Marcel: ${waiting} · Done this week: ${week}${waitingDemo ? ` · Waiting for a demo: ${waitingDemo}` : ""}`;
+  }
+  $("#turn").textContent = `Your turn: ${mine}`;
+  $("#simple").innerHTML = html || `<div class="big"><span class="nm">Nothing to do right now.</span><span class="tl">New videos show up here by themselves.</span></div>`;
+  if (openId && !panelBusy()) renderPanel();
+}
+
+// ---------- the full view (all videos, campaigns, batches) ----------
+function renderFull() {
+  const all = live();
+  const inCamp = v => pick === "all" || v.campaign === pick;
+  const todo = all.filter(v => ["todo", "editing"].includes(v.status) && inCamp(v)).sort(byPrio);
+  const review = all.filter(v => v.status === "review" && inCamp(v)).sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || (a.sentAt || "").localeCompare(b.sentAt || ""));
+  const rev = all.filter(v => v.status === "revision" && inCamp(v)).sort(byPrio);
+  const coach = all.filter(v => v.status === "coach" && inCamp(v));
+  const ready = all.filter(v => v.status === "done" && inCamp(v));
+  const late = todo.filter(isLate).length, lateRev = rev.filter(isLate).length;
+  const R = reviewer();
+
+  $("#who").textContent = me.owner ? (viewAsEditor ? "Viewing as your editor" : "You review, your editor edits") : "You're the editor";
+  $("#asEditor").hidden = true;
+  $("#asEditor").textContent = viewAsEditor ? "Back to my view" : "View as editor";
+
+  // editor: what's expected today
+  const endOfDay = new Date(); endOfDay.setHours(23, 59, 59, 999);
+  const dueToday = l => l.filter(v => new Date(v.due) <= endOfDay && !blocker(v)).length;
+  const dt = dueToday(todo), dr = dueToday(rev), pr = todo.concat(rev).filter(v => v.priority).length;
+  $("#today").hidden = R || !(dt || dr || pr);
+  $("#today").textContent = `Today: ${dt} ${dt === 1 ? "edit" : "edits"} and ${dr} ${dr === 1 ? "revision" : "revisions"} due` + (pr ? ` · ${pr} marked "Do first"` : "");
+
+  $("#tiles").innerHTML = `
+    <div class="tile ${R ? "" : "mine"}"><b>${todo.length}</b><span>To edit</span><small class="${late ? "late" : ""}">${late ? `${late} late` : R ? "with the editor" : "for you"}</small></div>
+    <div class="tile ${R ? "mine" : ""}"><b>${review.length}</b><span>${R ? "Your review" : "Marcel's review"}</span><small>${R ? "waiting for you" : "waiting for Marcel"}</small></div>
+    <div class="tile ${R ? "" : "mine"}"><b>${rev.length}</b><span>Revisions</span><small class="${lateRev ? "late" : ""}">${lateRev ? `${lateRev} late` : R ? "with the editor" : "for you"}</small></div>`;
+
+  const count = id => all.filter(v => v.campaign === id && OPEN.includes(v.status)).length;
+  $("#chips").innerHTML = `<button type="button" class="chip" data-camp="all" aria-pressed="${pick === "all"}">All campaigns</button>` +
+    camps.map(c => `<button type="button" class="chip" data-camp="${esc(c.id)}" aria-pressed="${pick === c.id}">${esc(c.name)} <i>${count(c.id)}</i></button>`).join("");
+
+  const c = camps.find(x => x.id === pick);
+  $("#camp").hidden = !c;
+  if (c) {
+    const lk = (u, t) => safeUrl(u) ? `<a class="lk" href="${esc(safeUrl(u))}" target="_blank" rel="noopener">${t} ↗</a>` : "";
+    const batches = {};
+    all.filter(v => v.campaign === c.id).forEach(v => (batches[v.batch || "No batch"] ??= []).push(v));
+    const bl = Object.entries(batches).map(([name, list]) => {
+      const fin = list.filter(v => v.status === "done").length, raw = safeUrl(list[0].raw);
+      const allDone = fin === list.length;
+      const fmts = [...new Map(list.filter(v => v.format).map(v => [v.format, v])).values()];
+      const fl = fmts.map(v => `<span>${esc(v.format)} (${list.filter(x => x.format === v.format).length})${safeUrl(v.ref) ? ` <a href="${esc(safeUrl(v.ref))}" target="_blank" rel="noopener">reference ↗</a>` : ""}${v.demo ? ` · demo: ${esc(v.demo)}` : ""}</span>`).join(" · ");
+      return `<div class="batch"><b>${esc(name)}</b><span>${fin} of ${list.length} approved by the coach</span>${raw ? `<a href="${esc(raw)}" target="_blank" rel="noopener">folder ↗</a>` : ""}${fl ? `<span style="flex-basis:100%;color:var(--mid)">${fl}</span>` : ""}
+        ${allDone ? `<span class="ok">All done: this batch is finished</span>${me.owner ? `<button type="button" class="ghost" data-archive="${esc(c.id)}|${esc(name)}">Folder deleted, clear from board</button>` : ""}` : ""}</div>`;
+    }).join("");
+    $("#camp").innerHTML = `<b>${esc(c.name)}</b>${lk(c.notion, "Notion") || ""}
+      <p>${esc(c.notes || "")}</p>${me.owner ? `<button type="button" class="ghost" data-editcamp="${esc(c.id)}">Notion, notes and checklist</button>` : ""}
+      ${bl ? `<div class="batches">${bl}</div>` : ""}`;
+  }
+
+  const card = (v, kind) => {
+    const late = isLate(v), wait = kind === "todo" && blocker(v);
+    const sub = wait ? `waiting for “${blocker(v).name}”` : kind === "review" ? `${v.round > 0 ? "revision done · " : "ready · "}${ago(Date.now() - new Date(v.sentAt).getTime())} ago`
+      : (v.status === "editing" ? "editing · " : "") + dueText(v);
+    const last = kind === "revision" ? (v.history || []).filter(h => h.kind === "revision").at(-1) : null;
+    return `<button type="button" class="card ${late && !wait ? "late" : ""} ${wait ? "wait" : ""} ${v.priority && !late ? "prio" : ""} ${kind === "review" && R && !v.priority ? "hot" : ""}" data-open="${esc(v.id)}">
+      ${v.priority ? `<span class="pri">DO FIRST</span>` : ""}
+      <span class="r"><b>${esc(v.name)} ${kind === "review" ? `<em>v${v.version}</em>` : kind === "revision" ? `<em>round ${v.round}</em>` : ""}</b><span class="c">${esc(campName(v.campaign))}${v.format ? " · " + esc(v.format) : ""}</span></span>
+      ${last ? `<span class="q">${last.coach ? "Coach: " : ""}“${esc(last.text.slice(0, 90))}${last.text.length > 90 ? "…" : ""}”</span>` : ""}
+      <span class="t">${esc(sub)}</span></button>`;
+  };
+  const lane = (key, title, list, mine, kind) => {
+    const max = expanded[key] ? 999 : 6;
+    return `<section class="lane ${mine ? "mine" : ""}" aria-label="${esc(title)}"><h2>${esc(title)} <span>${list.length}</span></h2>
+      ${list.length ? list.slice(0, max).map(v => card(v, kind)).join("") : `<p class="empty">Nothing here.</p>`}
+      ${list.length > max ? `<button type="button" class="more" data-more="${key}">+ ${list.length - max} more</button>` : ""}</section>`;
+  };
+  $("#lanes").innerHTML = lane("t", "To edit", todo, !R, "todo") + lane("r", R ? "Your review" : "Marcel's review", review, R, "review") + lane("v", "Revisions", rev, !R, "revision");
+
+  // score: right the first time (no revision from Marcel or the coach), last 30 days
+  const recent = vids.filter(v => v.status === "done" && inCamp(v) && Date.now() - new Date(v.doneAt).getTime() < 30 * DAY);
+  const first = recent.filter(v => !v.round).length;
+  const coachBack = vids.filter(v => inCamp(v)).reduce((n, v) => n + (v.history || []).filter(h => h.kind === "revision" && h.coach && Date.now() - new Date(h.at).getTime() < 30 * DAY).length, 0);
+  $("#foot").innerHTML = `<button type="button" data-list="coach">With your coach (${coach.length})</button> · <button type="button" data-list="done">Ready to post (${ready.length})</button>
+    · <span>${recent.length ? `Right the first time: <b>${Math.round(100 * first / recent.length)}%</b> of ${recent.length} (30 days)` : "Right the first time: no finished videos yet"}</span> · <span>${coachBack} sent back by the coach</span>`;
+
+  $("#doneBox").hidden = !showList;
+  if (showList) {
+    const list = showList === "coach" ? coach : ready;
+    $("#doneTitle").textContent = showList === "coach" ? "With your coach" : "Ready to post";
+    $("#copyDone").hidden = showList !== "coach";
+    $("#done").innerHTML = list.length ? list.map(v => `<button type="button" class="card" data-open="${esc(v.id)}"><span class="r"><b>${esc(v.name)} <em>v${v.version}</em></b><span class="c">${esc(campName(v.campaign))}</span></span><span class="t">${showList === "coach" ? "waiting for the coach" : "coach approved"}</span></button>`).join("") : `<p class="empty">Nothing here.</p>`;
+  }
+  if (openId && !panelBusy()) renderPanel();
+}
+// don't redraw the open video while someone is typing or ticking in it
+function panelBusy() {
+  return [...document.querySelectorAll(".panel input, .panel textarea")].some(i => i === document.activeElement || (i.type === "checkbox" ? i.classList.contains("ck") && i.checked : i.value));
+}
+
+// ---------- one video ----------
+let fixOpen = false;
+function renderPanel() {
+  if (fixOpen) return;
+  const v = vids.find(x => x.id === openId);
+  if (!v) { closePanel(); return; }
+  const R = reviewer();
+  const stat = {todo: ["To edit", ""], editing: ["Editing", ""], review: [R ? "Your review" : "Marcel's review", "g"], revision: [`Revision, round ${v.round}`, ""], coach: ["With the coach", "g"], done: ["Coach approved: ready to post", "g"]}[v.status] || ["", ""];
+  const raw = safeUrl(v.raw), newest = safeUrl(v.link), wait = blocker(v);
+  let act = "";
+  if (["todo", "editing", "revision"].includes(v.status) && wait) {
+    act = `<div class="waitbox">Wait for “${esc(wait.name)}” first. Marcel marked it as the one the other ${esc(campName(v.campaign))} videos depend on.</div>`;
+  } else if (["todo", "editing", "revision"].includes(v.status)) {
+    const list = v.kind === "demo" ? [...(v.ref ? ["Looks like the reference"] : []), "Shows everything in the brief", ...checklist(v.campaign)] : [...(v.ref ? [`Matches the ${v.format || "format"} reference video`] : []), ...(v.demo ? [`Uses the demo: ${v.demo}`] : []), ...checklist(v.campaign)];
+    const lastRev = v.status === "revision" ? (v.history || []).filter(h => h.kind === "revision").at(-1) : null;
+    act = `${lastRev ? `<div class="fixnote">FIX: ${esc(lastRev.text)}</div>` : ""}
+      <div class="step">1. Upload the edited video
+        <label class="drop" data-drop="edit" id="editDrop"><input type="file" accept="video/*" data-editfile hidden>
+          <b id="editLabel">${editUp.key && editUp.vid === v.id ? "✓ " + esc(editUp.name) : "Drop the edited video here"}</b><span id="editSub">${editUp.key && editUp.vid === v.id ? "Uploaded. Drop another file to replace it." : "or click to choose it"}</span>
+          <span class="prog" id="editProg" ${editUp.busy && editUp.vid === v.id ? "" : "hidden"}><i style="width:${Math.round((editUp.p || 0) * 100)}%"></i></span></label>
+        <input id="linkIn" type="hidden" value="${editUp.key && editUp.vid === v.id ? esc(ebFileUrl(editUp.key)) : ""}"></div>
+      ${list.length ? `<div class="step">2. Check it<div class="checks" style="font-weight:500">${list.map((t, i) => `<label><input type="checkbox" class="ck" data-i="${i}"> ${esc(t)}</label>`).join("")}</div></div>` : ""}
+      <button type="button" class="bgo" data-act="send">${list.length ? "3" : "2"}. Done</button>`;
+  } else if (v.status === "review" && R) {
+    act = `<div class="box"><b>Your decision on v${v.version}</b>
+      <label class="f">What should change? (only for a revision)<textarea id="noteIn" rows="3"></textarea></label>
+      <label class="row" style="align-items:center;gap:8px"><input type="checkbox" id="toList" style="width:20px;height:20px"> Also add this to the ${esc(campName(v.campaign))} checklist</label>
+      <div class="row"><button type="button" class="go" data-act="approve">Approve, send to coach</button><button type="button" class="alt" data-act="revise">Send back for revision</button></div>
+      <span class="hint">A revision goes back to the editor, due in 24 hours.</span></div>`;
+  } else if (v.status === "review") {
+    act = `<div class="box"><b>Waiting for Marcel</b><span class="hint">You'll see it under Revisions if something needs to change.</span></div>`;
+  } else if (v.status === "coach" && me.owner) {
+    act = `<div class="box"><b>What did the coach say?</b>
+      <button type="button" class="go" data-act="coachok" style="align-self:flex-start">Coach approved: ready to post</button>
+      <label class="f">Coach wants changes? Write them here<textarea id="noteIn" rows="2"></textarea></label>
+      <label class="row" style="align-items:center;gap:8px"><input type="checkbox" id="toList" checked style="width:20px;height:20px"> Also add this to the ${esc(campName(v.campaign))} checklist</label>
+      <button type="button" class="alt" data-act="coachno" style="align-self:flex-start">Send back to the editor</button></div>`;
+  } else if (v.status === "coach") {
+    act = `<div class="box"><b>With Marcel's coach</b><span class="hint">Approved by Marcel. Waiting for the coach.</span></div>`;
+  }
+  const hist = (v.history || []).slice().reverse().map(h => {
+    const when = new Date(h.at).toLocaleString("en-GB", {weekday: "short", hour: "2-digit", minute: "2-digit"});
+    const lk = safeUrl(h.link) ? ` · <a href="${esc(safeUrl(h.link))}" target="_blank" rel="noopener">open v${h.v} ↗</a>` : "";
+    return `<li class="k-${esc(h.kind)}"><div><b>${esc(h.title)}</b> · ${esc(when)}${lk}${h.text ? `<p>${esc(h.text)}</p>` : ""}</div></li>`;
+  }).join("");
+  const ownerTools = me.owner ? `<div class="row" style="align-items:center">
+      <label class="row" style="align-items:center;gap:8px"><input type="checkbox" data-flag="priority" ${v.priority ? "checked" : ""} style="width:20px;height:20px"> Do first</label>
+      <label class="row" style="align-items:center;gap:8px"><input type="checkbox" data-flag="blocks" ${v.blocks ? "checked" : ""} style="width:20px;height:20px"> Other ${esc(campName(v.campaign))} videos of this batch wait for this one</label></div>` : "";
+  $("#veil").className = "veil";
+  $("#veil").innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(v.name)}">
+    <div class="ph"><div><span class="hint">${esc(campName(v.campaign))}${v.batch ? " · " + esc(v.batch) : ""}${v.format ? " · " + esc(v.format) : ""}</span><h3>${esc(v.name)}</h3></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <div class="tags">${v.priority ? `<span class="tag r">Do first</span>` : ""}<span class="tag ${stat[1]}">${esc(stat[0])}</span>${v.version ? `<span class="tag">Version ${v.version}</span>` : ""}${isLate(v) ? `<span class="tag r">${esc(dueText(v))}</span>` : ""}</div>
+    ${raw ? `<a class="file" href="${esc(raw)}" target="_blank" rel="noopener"><span>Raw files</span><span>↗</span></a>` : (v.kind === "demo" ? "" : `<span class="hint">No raw folder link on this video.</span>`)}
+    ${(() => { const b = v.ticketId ? brief(v) : null; if (!b) return "";
+      const rv = b.ref.asset ? `<video class="tvid" src="/_blob/${esc(b.ref.asset)}" controls playsinline preload="metadata"></video>` : safeUrl(b.ref.link) ? `<a class="linkbtn" href="${esc(safeUrl(b.ref.link))}" target="_blank" rel="noopener"><span>Watch the reference</span><span>↗</span></a>` : "";
+      const clip = (c, lab) => c && safeUrl(c.url) ? `<a class="linkbtn" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener"><span>${esc(lab)}: ${esc(c.name)}</span><span>Open ↗</span></a>` : "";
+      const tagName = k => (TAGS.find(x => x[0] === k) || [, k])[1];
+      const nl = b.notion ? `<a class="linkbtn" href="${esc(b.notion)}" target="_blank" rel="noopener"><span>Script and brief (Notion)</span><span>↗</span></a>` : "";
+      const rl = b.ref.asset && safeUrl(b.ref.link) ? `<a class="linkbtn" href="${esc(safeUrl(b.ref.link))}" target="_blank" rel="noopener"><span>Reference link</span><span>↗</span></a>` : "";
+      return `<div class="box" style="gap:10px"><b>Make it like this</b>${nl}${rv}${rl}
+        <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px">${b.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
+        <b>Your clips</b>${clip(b.hook, b.hook && b.hook.tag === "hookdemo" ? "Hook + demo" : "Hook")}${b.other.map(c => clip(c, tagName(c.tag))).join("")}</div>`; })()}
+    ${v.kind === "demo" ? `<div class="box" style="gap:8px"><b>Make this demo: no footage from Marcel</b>
+      ${v.brief ? `<p style="margin:0;white-space:pre-line">${esc(v.brief)}</p>` : ""}
+      ${safeUrl(v.ref) ? `<a class="file" href="${esc(safeUrl(v.ref))}" target="_blank" rel="noopener"><span>Reference: make it look like this</span><span>↗</span></a>` : ""}
+      ${safeUrl(v.info) ? `<a class="file" href="${esc(safeUrl(v.info))}" target="_blank" rel="noopener"><span>Material from the brand</span><span>↗</span></a>` : ""}
+      ${(() => { const n = live().filter(x => x.demoId === v.id).length; return n ? `<span class="hint">${n} ${n === 1 ? "video uses" : "videos use"} this demo${v.priority ? " and wait for it" : ""}.</span>` : ""; })()}</div>`
+    : !v.ticketId && (v.format || v.ref || v.demo) ? `<div class="box" style="gap:8px"><b>${v.format ? esc(v.format) + " format" : "Format"}</b>
+      ${safeUrl(v.ref) ? `<a class="file" href="${esc(safeUrl(v.ref))}" target="_blank" rel="noopener"><span>Reference video: edit it like this</span><span>↗</span></a>` : ""}
+      ${v.demo ? `<span><b>Demo to use:</b> ${esc(v.demo)}${(() => { const d = vids.find(x => x.id === v.demoId); return d ? (OPEN.includes(d.status) ? " (still being made)" : " (approved)") : ""; })()}</span>` : ""}
+      ${(() => { const d = vids.find(x => x.id === v.demoId); const u = safeUrl(d ? d.link : v.demoLink); return u ? `<a class="file" href="${esc(u)}" target="_blank" rel="noopener"><span>Open the demo${d ? ` (v${d.version})` : ""}</span><span>↗</span></a>` : ""; })()}</div>` : ""}
+    ${!v.ticketId && safeUrl(camp(v.campaign).notion) ? `<a class="file" href="${esc(safeUrl(camp(v.campaign).notion))}" target="_blank" rel="noopener"><span>Script and reference (Notion)</span><span>↗</span></a>` : ""}
+    ${v.status === "done" && me.owner && !viewAsEditor ? `<div class="box" style="gap:8px"><b>Ready to post</b>
+      <span class="hint">${v.posterTaken ? "✓ Already picked up by the Poster." : "The Poster on your Mac picks this up automatically. You can also download it."}</span>
+      ${safeUrl(v.link) ? `<a class="linkbtn" href="${esc(safeUrl(v.link))}?dl=1"><span>Download the video</span><span>↓</span></a>` : ""}</div>` : ""}
+    ${newest ? `<a class="file new" href="${esc(newest)}" target="_blank" rel="noopener"><span>Newest edit: v${v.version}</span><span>↗</span></a>` : ""}
+    ${act}
+    <details><summary style="cursor:pointer;color:var(--mid);padding:6px 0">More: history${me.owner ? " and settings" : ""}</summary>
+    <div style="display:flex;flex-direction:column;gap:14px;margin-top:10px">${ownerTools}
+    <ul class="hist">${hist}</ul>
+    ${me.owner ? `<button type="button" class="danger" data-act="delete">Remove this video from the board</button>` : ""}</div></details>
+  </div>`;
+  $("#veil").hidden = false;
+}
+function closePanel() { openId = null; fixOpen = false; T = null; $("#veil").hidden = true; $("#veil").innerHTML = ""; render(); }
+
+async function save(v, patch, entry) {
+  const history = [...(v.history || [])];
+  if (entry) history.push({at: new Date().toISOString(), by: me.owner ? "marcel" : "editor", ...entry});
+  try { await db.doc("videos/" + v.id).update(entry ? {...patch, history} : patch); }
+  catch (e) { toast(e.code === "invalid_argument" ? "You can't change this board (ask Marcel for edit access)." : "Couldn't save. Try again."); throw e; }
+}
+async function addToChecklist(cid, text) {
+  const c = camp(cid); if (!c.id || !text) return;
+  const line = text.split("\n")[0].slice(0, 140);
+  if (checklist(cid).includes(line)) return;
+  await db.doc("campaigns/" + cid).update({checklist: [...checklist(cid), line].join("\n")}).catch(() => {});
+}
+
+async function act(what) {
+  const v = vids.find(x => x.id === openId); if (!v) return;
+  const note = ($("#noteIn")?.value || "").trim();
+  const now = new Date().toISOString();
+  if (what === "start") { await save(v, {status: "editing"}, {kind: "start", title: "Editor started"}); toast("Marked as editing"); }
+  if (what === "send") {
+    const link = ($("#linkIn")?.value || "").trim();
+    if (editUp.busy && editUp.vid === v.id) { toast("Wait until the upload is finished"); return; }
+    if (!safeUrl(link)) { toast("Upload the edited video first"); return; }
+    editUp = {};
+    const open = [...document.querySelectorAll(".ck")].filter(c => !c.checked);
+    if (open.length) { toast("Tick every point of the checklist first"); open[0].focus(); return; }
+    const n = (v.version || 0) + 1;
+    await save(v, {status: "review", version: n, link, sentAt: now}, {kind: "review", title: `v${n} sent for review`, text: note, link, v: n});
+    toast("Sent to Marcel"); closePanel();
+  }
+  if (what === "approve") {
+    await save(v, {status: "coach", approvedAt: now}, {kind: "approved", title: `v${v.version} approved by Marcel, sent to the coach`, text: note});
+    // videos that waited for this demo get their 24 hours from now
+    for (const d of live().filter(x => x.demoId === v.id && x.status === "todo"))
+      await db.doc("videos/" + d.id).update({due: new Date(Date.now() + DAY).toISOString()}).catch(() => {});
+    toast("Approved: now with your coach"); closePanel();
+  }
+  if (what === "toready") return;
+  if (what === "coachok") { await save(v, {status: "done", doneAt: now}, {kind: "approved", title: "Coach approved: ready to post"}); toast("Ready to post"); closePanel(); }
+  if (what === "revise" || what === "coachno") {
+    if (!note) { toast("Write what should change"); $("#noteIn").focus(); return; }
+    const round = (v.round || 0) + 1, coach = what === "coachno";
+    if ($("#toList")?.checked) await addToChecklist(v.campaign, note);
+    await save(v, {status: "revision", round, due: new Date(Date.now() + DAY).toISOString()},
+      {kind: "revision", coach, title: coach ? `Coach wants changes (round ${round})` : `Revision ${round} requested`, text: note});
+    toast("Sent back to the editor"); closePanel();
+  }
+  if (what === "delete") {
+    const b = $("[data-act=delete]");
+    if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Click again to remove it for good"; return; }
+    try { await db.doc("videos/" + v.id).delete(); toast("Removed"); closePanel(); } catch (e) { toast("Couldn't remove it."); }
+  }
+}
+
+// ---------- add videos / campaign settings ----------
+function batchDefault() { return new Date().toLocaleDateString("en-GB", {day: "numeric", month: "short"}); }
+function demosOf(cid) { return live().filter(v => v.kind === "demo" && v.campaign === cid); }
+function openAdd(mode) {
+  mode = mode || "footage";
+  const D = mode === "demo";
+  $("#veil").className = "veil mid";
+  $("#veil").innerHTML = `<div class="panel center" role="dialog" aria-modal="true" aria-label="Add">
+    <div class="ph"><h3>Add to the board</h3><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <div class="chips" role="group" aria-label="What to add">
+      <button type="button" class="chip" data-mode="footage" aria-pressed="${!D}">Videos from my footage</button>
+      <button type="button" class="chip" data-mode="demo" aria-pressed="${D}">A demo the editor makes</button></div>
+    <label class="f">Campaign<select id="aCamp">${camps.map(c => `<option value="${esc(c.id)}" ${c.id === pick ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="__new">+ New campaign…</option></select></label>
+    <label class="f" id="aNewWrap" hidden>Name of the new campaign<input id="aNew" type="text"></label>
+    <label class="f">Batch<input id="aBatch" type="text" value="${esc(batchDefault())}"></label>
+    ${D ? `
+    <label class="f">Name of the demo<input id="aNames" type="text" placeholder="e.g. pricing screen demo"></label>
+    <label class="f">What should the demo show? Paste the info you got from the brand<textarea id="aBrief" rows="5" placeholder="Show the app opening, tap Create, pick the Spinner template, result appears. 8–10 seconds, vertical."></textarea></label>
+    <label class="f">Reference: how it should look (link)<input id="aRef" type="url" placeholder="https://…"></label>
+    <label class="f">Extra material from the brand: screenshots, app link, brand kit (optional)<input id="aInfo" type="url" placeholder="https://…"></label>
+    <label class="row" style="align-items:center;gap:8px"><input type="checkbox" id="aFirst" checked style="width:20px;height:20px"> Do first: the videos that use this demo wait until you approve it</label>`
+    : `
+    <label class="f">Drive folder of this batch (raw clips)<input id="aRaw" type="url" placeholder="https://drive.google.com/…"></label>
+    <label class="f">Format<input id="aFormat" type="text" placeholder="e.g. Spinner"></label>
+    <label class="f">Reference video for this format (link)<input id="aRef" type="url" placeholder="https://…"></label>
+    <label class="f">Demo to use in these videos<select id="aDemoPick"><option value="">No demo</option><option value="__other">A demo that's not on the board…</option></select></label>
+    <label class="f" id="aDemoWrap" hidden>Which demo, and where to find it<input id="aDemo" type="text" placeholder="e.g. the pricing demo in the Demos folder"></label>
+    <label class="f">Video names, one per line (paste them from your doc)<textarea id="aNames" rows="5" placeholder="spinner 1&#10;spinner 2&#10;spinner 3"></textarea></label>`}
+    <span class="hint">${D ? "Due 24 hours from now. Your editor gets the info and the reference, no footage." : "Each video is due 24 hours from now. More formats in this batch? Add them one by one with the same batch name."}</span>
+    <button type="button" class="go" data-act="add" data-mode="${mode}">Add to the board</button></div>`;
+  $("#veil").hidden = false;
+  const sync = () => {
+    const cid = $("#aCamp").value;
+    $("#aNewWrap").hidden = cid !== "__new";
+    if (D) return;
+    const prev = live().filter(v => v.campaign === cid && v.batch === $("#aBatch").value.trim() && v.raw).at(-1);
+    if (prev && !$("#aRaw").value) $("#aRaw").value = prev.raw;
+    const sel = $("#aDemoPick"), keep = sel.value;
+    sel.innerHTML = `<option value="">No demo</option>` + demosOf(cid).map(d => `<option value="${esc(d.id)}">${esc(d.name)} (${OPEN.includes(d.status) ? "being made" : "approved"})</option>`).join("") + `<option value="__other">A demo that's not on the board…</option>`;
+    sel.value = keep && [...sel.options].some(o => o.value === keep) ? keep : (demosOf(cid).filter(d => OPEN.includes(d.status)).at(-1)?.id || "");
+    $("#aDemoWrap").hidden = sel.value !== "__other";
+  };
+  $("#aCamp").onchange = sync; $("#aBatch").oninput = sync;
+  if (!D) $("#aDemoPick").onchange = () => $("#aDemoWrap").hidden = $("#aDemoPick").value !== "__other";
+  sync();
+}
+async function doAdd(mode) {
+  const D = mode === "demo";
+  let cid = $("#aCamp").value;
+  const names = $("#aNames").value.split("\n").map(s => s.trim()).filter(Boolean);
+  if (!names.length) { toast(D ? "Name the demo" : "Add at least one video name"); return; }
+  const batch = $("#aBatch").value.trim() || batchDefault(), ref = $("#aRef").value.trim();
+  const raw = D ? "" : $("#aRaw").value.trim(), info = D ? $("#aInfo").value.trim() : "";
+  const brief = D ? $("#aBrief").value.trim() : "";
+  if (D && !brief && !ref) { toast("Tell the editor what the demo should show, or add a reference"); return; }
+  for (const [u, what] of [[raw, "folder"], [ref, "reference"], [info, "extra material"]])
+    if (u && !safeUrl(u)) { toast(`The ${what} link should start with https://`); return; }
+  const pickDemo = D ? "" : $("#aDemoPick").value;
+  const demoId = pickDemo && pickDemo !== "__other" ? pickDemo : "";
+  const demo = D ? "" : pickDemo === "__other" ? $("#aDemo").value.trim() : demoId ? (vids.find(v => v.id === demoId) || {}).name || "" : "";
+  try {
+    if (cid === "__new") {
+      const name = $("#aNew").value.trim(); if (!name) { toast("Name the campaign"); return; }
+      cid = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "campaign";
+      await db.doc("campaigns/" + cid).set({name, notion: "", notes: "", checklist: "", order: camps.length + 1});
+    }
+    const now = Date.now(), first = D && $("#aFirst").checked;
+    for (const n of names) {
+      await db.collection("videos").add({campaign: cid, batch, kind: D ? "demo" : "video", format: D ? "Demo" : $("#aFormat").value.trim(),
+        ref, info, brief, demo, demoId, name: n, raw, status: "todo", version: 0, round: 0, link: "",
+        priority: first, blocks: false, created: new Date(now).toISOString(), due: new Date(now + DAY).toISOString(),
+        history: [{at: new Date(now).toISOString(), by: "marcel", kind: "added", title: D ? "Demo requested by Marcel" : "Added by Marcel", text: ""}]});
+    }
+    toast(D ? "Demo added" : `${names.length} ${names.length === 1 ? "video" : "videos"} added`); closePanel();
+  } catch (e) { toast(e.code === "quota_exceeded" ? "The board is full. Clear old batches." : "Couldn't add them. Try again."); }
+}
+function openCamp(id) {
+  const c = camps.find(x => x.id === id); if (!c) return;
+  $("#veil").className = "veil mid";
+  $("#veil").innerHTML = `<div class="panel center" role="dialog" aria-modal="true" aria-label="Campaign">
+    <div class="ph"><h3>${esc(c.name)}</h3><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <label class="f">Notion doc (scripts and references)<input id="cNo" type="url" value="${esc(c.notion || "")}"></label>
+    <label class="f">Editing notes for this campaign<textarea id="cNotes" rows="3">${esc(c.notes || "")}</textarea></label>
+    <label class="f">Checklist: one point per line. The editor ticks every point before sending a video.<textarea id="cCheck" rows="6" placeholder="Matches the reference video&#10;Demo added&#10;Captions checked for typos&#10;Hook in the first 2 seconds">${esc(c.checklist || "")}</textarea></label>
+    <button type="button" class="go" data-act="savecamp" data-id="${esc(c.id)}">Save</button>
+    <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;gap:12px;align-items:center;justify-content:space-between">
+      <span class="hint">Done with ${esc(c.name)}? Its videos and saved formats are removed from the board.</span>
+      <button type="button" class="ghost" style="color:#d92d20;border-color:rgba(217,45,32,.4)" data-act="delcamp" data-id="${esc(c.id)}">Delete campaign</button></div></div>`;
+  $("#veil").hidden = false;
+}
+async function saveCamp(id) {
+  const vals = {notion: $("#cNo").value.trim(), notes: $("#cNotes").value.trim(), checklist: $("#cCheck").value.trim()};
+  if (vals.notion && !safeUrl(vals.notion)) { toast("The Notion link should start with https://"); return; }
+  try { await db.doc("campaigns/" + id).update(vals); toast("Saved"); closePanel(); } catch (e) { toast("Couldn't save."); }
+}
+async function delCamp(id) {
+  const c = camps.find(x => x.id === id); if (!c) return;
+  const open = vids.filter(v => v.campaign === id && !v.archived && v.status !== "done").length;
+  if (!confirm(`Delete the campaign ${c.name}?${open ? `\n\n${open} ${open === 1 ? "video is" : "videos are"} still open and will be removed too.` : ""}\n\nThe edited videos themselves stay in Google Drive.`)) return;
+  try {
+    for (const v of vids.filter(v => v.campaign === id)) await db.doc("videos/" + v.id).update({archived: true});
+    for (const [fid, f] of Object.entries(formats)) if (f.campaign === id) await db.doc("formats/" + fid).delete();
+    await db.doc("campaigns/" + id).delete();
+    if (pick === id) pick = "all";
+    toast(`${c.name} deleted`); closePanel();
+  } catch (e) { toast("Couldn't delete it. Try again."); }
+}
+async function archiveBatch(key) {
+  const [cid, name] = key.split("|");
+  const list = live().filter(v => v.campaign === cid && (v.batch || "No batch") === name);
+  try { for (const v of list) await db.doc("videos/" + v.id).update({archived: true}); toast("Batch cleared from the board"); }
+  catch (e) { toast("Couldn't clear it."); }
+}
+
+// ---------- login ----------
+window.__login = () => {
+  document.querySelector("main").innerHTML = `<form class="login" id="loginForm">
+    <h1>Edit board</h1><p class="who">Log in to see your videos.</p>
+    <label class="f">Email<input class="bigin" type="email" name="email" autocomplete="username" required></label>
+    <label class="f">Password<input class="bigin" type="password" name="password" autocomplete="current-password" required></label>
+    <button class="bgo" type="submit">Log in</button><p class="tneed" id="loginErr"></p></form>`;
+  const pb = document.getElementById("pbar"); if (pb) pb.hidden = true;
+  document.getElementById("loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const r = await fetch("/api/login", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({email: f.get("email"), password: f.get("password")})});
+    if (r.ok) location.reload(); else document.getElementById("loginErr").textContent = (await r.json().catch(() => ({}))).error || "Couldn't log in.";
+  });
+};
+window.__offline = off => { const el = document.getElementById("status"); if (el) { el.hidden = !off; el.textContent = off ? "No connection to the board right now. Changes will show again when it's back." : ""; } };
+
+// ---------- logins for editors (Marcel only) ----------
+async function openPeople() {
+  const list = await (await fetch("/api/users")).json().catch(() => []);
+  $("#veil").className = "veil mid";
+  $("#veil").innerHTML = `<div class="panel center" role="dialog" aria-modal="true" aria-label="Logins">
+    <div class="ph"><h3>Logins</h3><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <div style="display:flex;flex-direction:column;gap:8px">${list.map(u => `<div class="trow" style="justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:10px 12px">
+      <span><b>${esc(u.name)}</b> <span class="hint">${esc(u.email)} · ${u.role === "owner" ? "you" : "editor"}</span></span>
+      ${u.role === "owner" ? "" : `<button type="button" class="ghost" data-deluser="${esc(u.id)}" data-name="${esc(u.name)}">Remove</button>`}</div>`).join("")}</div>
+    <b>Add an editor</b>
+    <label class="f">Name<input id="pName" class="bigin" placeholder="e.g. Anna"></label>
+    <label class="f">Email<input id="pEmail" class="bigin" type="email"></label>
+    <label class="f">Password (at least 8 characters, send it to them yourself)<input id="pPass" class="bigin" type="text" value="${esc(Math.random().toString(36).slice(2, 7) + "-" + Math.random().toString(36).slice(2, 7))}"></label>
+    <button type="button" class="go" id="pAdd">Add editor</button>
+    <p class="hint">Editors only see the board: their videos, your instructions and notes. They can't make tickets, change campaigns or see logins.</p></div>`;
+  $("#veil").hidden = false;
+}
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.id === "peopleBtn") openPeople();
+  if (t.id === "logoutBtn") { await fetch("/api/logout", {method: "POST"}); location.reload(); }
+  if (t.id === "pAdd") {
+    const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name: $("#pName").value, email: $("#pEmail").value, password: $("#pPass").value})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(j.error || "Couldn't add the editor."); return; }
+    toast("Editor added. Send them the link, their email and the password."); openPeople();
+  }
+  if (t.dataset.deluser && confirm(`Remove the login of ${t.dataset.name}? They can't log in anymore.`)) { await fetch("/api/users/" + encodeURIComponent(t.dataset.deluser), {method: "DELETE"}); openPeople(); }
+});
+// drag and drop onto the drop zones (clips in a ticket, the edited video)
+document.addEventListener("dragover", e => { const z = e.target.closest?.(".drop"); if (z || T) { e.preventDefault(); } document.querySelectorAll(".drop.over").forEach(x => x !== z && x.classList.remove("over")); if (z) z.classList.add("over"); });
+document.addEventListener("dragleave", e => { const z = e.target.closest?.(".drop"); if (z && !z.contains(e.relatedTarget)) z.classList.remove("over"); });
+document.addEventListener("drop", e => {
+  const z = e.target.closest?.(".drop");
+  if (!z && !T) return;
+  e.preventDefault(); document.querySelectorAll(".drop.over").forEach(x => x.classList.remove("over"));
+  const files = [...(e.dataTransfer?.files || [])]; if (!files.length) return;
+  if (z && z.dataset.drop === "edit") editUpload(files[0]); else if (T) tAddFiles(files);
+});
+
+// ---------- new editing ticket (like the reference app) ----------
+const VTYPES = ["Hook + demo", "Talking head", "Ranking", "Green screen", "Sequences", "Complex / transitions", "Reaction green-screen"];
+const TAGS = [["hook", "Hook", "The opener. Each hook becomes its own video."], ["hookdemo", "Hook + demo", "One clip with the opener and the product demo."],
+  ["demo", "Demo", "Product footage that comes after a hook."], ["cta", "CTA", "The ending that tells viewers what to do."],
+  ["asset", "Asset", "A photo or b-roll to use in the edit."], ["vo", "Voiceover", "Your voice over the whole video."], ["skip", "Not used", ""]];
+const ASK = [
+  ["close", "How close to the reference?", ["Follow the structure", "Copy every edit", "Just the vibe"]],
+  ["hook", "Text hook", ["Same as reference", "My own words", "No text hook"]],
+  ["speed", "Speed", ["Match the reference speed", "Keep my original speed"]],
+  ["dead", "Dead space", ["Cut it all", "Only cut the long gaps", "Same as reference"]],
+  ["music", "Music and sounds", ["Same as reference", "No music or sounds", "Background music"]],
+  ["captions", "Captions", ["Same as reference", "Captions of everything I say", "No captions"]],
+  ["place", "Caption placement", ["Same as reference", "Right under my chin", "Top of the screen", "Middle of the screen"]],
+  ["ending", "How each video ends", ["Same as reference", "Add a CTA at the end", "Loop back to the start"]],
+  ["demo", "Demo", ["It's in my footage (tagged Demo)", "Editor finds or makes it", "No demo needed"]],
+];
+let T = null;   // the ticket being made
+function newRef(n) { return {name: `Ref ${n}`, link: "", asset: "", assetName: "", types: ["Hook + demo"], a: Object.fromEntries(ASK.map(([k, , o]) => [k, o[0]])), hookText: "", spell: "", extra: "", notion: "", demoId: "", save: true, fromFormat: "", savedClips: []}; }
+const refEmpty = r => !safeUrl(r.link) && !r.asset && !r.fromFormat;
+function useFormat(fid) {
+  const f = formats[fid]; if (!f) return;
+  const r = {...newRef(1), ...JSON.parse(JSON.stringify(f.ref || {})), name: f.name, fromFormat: fid, save: true, savedClips: (f.clips || []).slice()};
+  r.a = {...newRef(1).a, ...(f.ref && f.ref.a || {})};
+  const i = T.refs.findIndex(refEmpty);
+  if (i >= 0) T.refs[i] = r; else T.refs.push(r);
+  if (T.clips.length) defaultHooks();
+  drawTicket();
+}
+// with a saved format that already has its demo, new video clips are most likely hooks
+function defaultHooks() {
+  T.clips.forEach(c => { const r = T.refs[c.ref] || T.refs[0];
+    if (c.tag) return;
+    const nm = String(c.name).toLowerCase();
+    if (/\bdemo\b/.test(nm)) { c.tag = /hook/.test(nm) ? "hookdemo" : "demo"; return; }
+    if (/\bcta\b/.test(nm)) { c.tag = "cta"; return; }
+    if (/\bhook\b/.test(nm)) { c.tag = "hook"; return; }
+    if (!String(c.mime).startsWith("image/") && r.savedClips && r.savedClips.some(x => x.tag === "demo" || x.tag === "hookdemo" || x.tag === "cta")) c.tag = "hook"; });
+}
+function formatsBar() {
+  const list = Object.entries(formats).filter(([, f]) => f.campaign === T.campaign).sort((a, b) => String(b[1].used || "").localeCompare(String(a[1].used || "")));
+  if (!list.length) return `<p class="hint">Tip: give the reference a name (like “Spinner”). It's saved, so next time you just tap it.</p>`;
+  const inUse = new Set(T.refs.map(r => r.fromFormat));
+  return `<b>Your saved formats</b><div class="fbar">${list.map(([id, f]) => {
+    const r = f.ref || {}, thumb = r.asset ? `<video src="/_blob/${esc(r.asset)}#t=0.5" muted playsinline preload="metadata"></video>` : `<span class="fph">${esc((f.name || "?").slice(0, 1).toUpperCase())}</span>`;
+    const clips = (f.clips || []).map(c => (TAGS.find(t => t[0] === c.tag) || [, c.tag])[1]);
+    return `<div class="fcard ${inUse.has(id) ? "on" : ""}"><button type="button" class="fpick" data-tformat="${esc(id)}" ${inUse.has(id) ? "disabled" : ""} aria-label="Use ${esc(f.name)}">${thumb}
+      <span class="fname">${esc(f.name)}</span><span class="fmeta">${esc((r.types || []).join(", "))}</span>
+      <span class="fmeta">${clips.length ? "Has: " + esc([...new Set(clips)].join(", ")) : "No saved clips"}</span>
+      <span class="fmeta">${inUse.has(id) ? "✓ Added" : f.uses ? `Used ${f.uses}×` : ""}</span></button>
+      <button type="button" class="fdel" data-tfdel="${esc(id)}" aria-label="Delete saved format ${esc(f.name)}">×</button></div>`; }).join("")}</div>`;
+}
+function openTicket() {
+  const cid0 = pick !== "all" ? pick : (camps[0] || {}).id || "";
+  T = {campaign: cid0, notion: camp(cid0).notion || "", batch: batchDefault(), refs: [newRef(1)], folder: "", clips: [], loading: "", err: ""};
+  drawTicket();
+}
+function tNeeds() {
+  const n = [];
+  if (!T.campaign) n.push("a campaign");
+  T.refs.forEach((r, i) => { if (!safeUrl(r.link) && !r.asset) n.push(`a reference video for ${r.name}`); });
+  const hooks = T.clips.filter(c => c.tag === "hook" || c.tag === "hookdemo");
+  if (!hooks.length) n.push("a hook clip");
+  T.refs.forEach((r, i) => {
+    const mine = T.clips.filter(c => c.ref === i);
+    if (r.a.demo.startsWith("It's in my footage") && !mine.concat(r.savedClips || []).some(c => c.tag === "demo" || c.tag === "hookdemo")) n.push(`a demo clip for ${r.name}`);
+  });
+  if (T.notion && !safeUrl(T.notion)) n.push("a Notion link starting with https://");
+  T.refs.forEach(r => { if (r.notion && !safeUrl(r.notion)) n.push(`a Notion link for ${r.name} starting with https://`); });
+  const busy = T.clips.filter(c => c.up < 1 && !c.err).length + T.refs.filter(r => r.uploading).length;
+  if (busy) n.push(`${busy} ${busy === 1 ? "upload" : "uploads"} to finish`);
+  if (T.clips.some(c => c.err)) n.push("a failed upload to retry or remove");
+  const untagged = T.clips.filter(c => !c.tag).length;
+  if (untagged) n.push(untagged === 1 ? "1 clip to tag" : `${untagged} clips to tag`);
+  return [...new Set(n)];
+}
+const tCount = () => T.clips.filter(c => c.tag === "hook" || c.tag === "hookdemo").length;
+let drawing = false;
+function drawTicket() {
+  if (drawing || !T) return; drawing = true;
+  try { drawTicketNow(); } finally { drawing = false; }
+}
+function drawTicketNow() {
+  const sel = (k, opts, val, ri) => `<select class="tsel" data-ri="${ri}" data-k="${k}">${opts.map(o => `<option ${o === val ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+  const demos = T.campaign ? demosOf(T.campaign) : [];
+  const refs = T.refs.map((r, ri) => r.fromFormat && !r.open ? `<section class="tref compact">
+    <div class="trow">${r.asset ? `<video class="tmini" src="/_blob/${esc(r.asset)}#t=0.5" muted playsinline preload="metadata"></video>` : `<span class="tmini fph">${esc(r.name.slice(0, 1).toUpperCase())}</span>`}
+      <div style="flex:1;display:flex;flex-direction:column;gap:3px"><b style="font-size:18px">${esc(r.name)}</b>
+        <span class="hint">Reference, ${esc(r.types.join(", "))}, all instructions${(r.savedClips || []).length ? " and " + esc([...new Set(r.savedClips.map(c => (TAGS.find(t => t[0] === c.tag) || [, c.tag])[1]))].join(" + ")) + " clips" : ""} are saved.</span></div>
+      <button type="button" class="ghost" data-topen="${ri}">Change settings</button>
+      <button type="button" class="x" data-tdelref="${ri}" aria-label="Remove ${esc(r.name)}">×</button></div>
+  </section>` : `<section class="tref">
+    <div class="trow"><input class="tname" data-ri="${ri}" data-f="name" value="${esc(r.name)}" aria-label="Format name" placeholder="Name it, e.g. Spinner">${/^Ref \d+$/.test(r.name) ? `<span class="hint">← tap to name it (e.g. Spinner)</span>` : ""}
+      ${T.refs.length > 1 ? `<button type="button" class="x" data-tdelref="${ri}" aria-label="Remove ${esc(r.name)}">×</button>` : ""}</div>
+    <div class="trow">
+      ${r.asset ? `<video class="tvid" src="/_blob/${esc(r.asset)}" controls playsinline preload="metadata"></video><span class="hint">${esc(r.assetName)} · <button type="button" class="linkish" data-tclearref="${ri}">change</button></span>`
+        : `<input class="bigin tin" data-ri="${ri}" data-f="link" type="url" placeholder="Paste a link to the reference (TikTok, Drive…)" value="${esc(r.link)}">
+           ${r.uploading ? `<span class="prog"><i data-refprog="${ri}" style="width:${Math.round(r.uploading * 100)}%"></i></span><span class="hint">Uploading…</span>` : `<label class="ghost tup">Upload reference<input type="file" accept="video/*" data-tupref="${ri}" hidden></label>`}`}
+    </div>
+    <b>Video type</b>
+    <div class="chips">${VTYPES.map(t => `<button type="button" class="chip" data-ttype="${ri}|${esc(t)}" aria-pressed="${r.types.includes(t)}">${esc(t)}</button>`).join("")}</div>
+    <b>Instructions</b>
+    <div class="tgrid">${ASK.map(([k, label, opts]) => `<label class="tq"><span>${esc(label)}</span>${sel(k, k === "demo" && demos.length ? [...opts, ...demos.map(d => "Use the board demo: " + d.name)] : opts, r.a[k], ri)}</label>`).join("")}</div>
+    ${r.a.hook === "My own words" ? `<label class="tq"><span>Your hook text</span><input class="tin2" data-ri="${ri}" data-f="hookText" value="${esc(r.hookText)}"></label>` : ""}
+    <label class="tq"><span>Spell these exactly (brand names, @handles)</span><input class="tin2" data-ri="${ri}" data-f="spell" value="${esc(r.spell)}" placeholder="e.g. OpenArt, @openart.ai"></label>
+    <label class="tq"><span>Notion page for this format (optional, if it has its own)</span><input class="tin2" type="url" data-ri="${ri}" data-f="notion" value="${esc(r.notion || "")}" placeholder="https://www.notion.so/…"></label>
+    <label class="tq"><span>Anything else the editor should know</span><textarea class="tin2" rows="2" data-ri="${ri}" data-f="extra" placeholder="e.g. when I say “the app”, show the screenshot">${esc(r.extra)}</textarea></label>
+    ${(r.savedClips || []).length ? `<div class="saved"><b>Saved clips (used again automatically)</b>${r.savedClips.map((c, k) => `<span class="schip">${esc((TAGS.find(t => t[0] === c.tag) || [, c.tag])[1])}: ${esc(c.name)} <button type="button" class="linkish" data-tsdel="${ri}|${k}" aria-label="Remove ${esc(c.name)}">remove</button></span>`).join("")}</div>` : ""}
+    <label class="check"><input type="checkbox" data-tsave="${ri}" ${r.save ? "checked" : ""}> ${r.fromFormat ? `Update “${esc(r.name)}” with these settings` : "Save as a format for next time"}</label>
+  </section>`).join("");
+  const clipTag = (c, i) => `<div class="tclip"><a class="thumb" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener" aria-label="Watch ${esc(c.name)}"><svg width="18" height="18" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1"><span class="cname">#${i + 1} ${esc(c.name)}</span>
+      ${c.up < 1 ? `<span class="prog"><i data-clipprog="${esc(c.id)}" style="width:${Math.round((c.up || 0) * 100)}%"></i></span>` : ""}${c.err ? `<span class="tneed">${esc(c.err)} <button type="button" class="linkish" data-retry="${i}">Try again</button></span>` : ""}
+      <select class="tsel tag" data-ci="${i}" data-k="tag"><option value="">Tag this clip…</option>${TAGS.map(([v, l, d]) => `<option value="${v}" ${c.tag === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      ${T.refs.length > 1 ? `<select class="tsel" data-ci="${i}" data-k="ref">${T.refs.map((r, ri) => `<option value="${ri}" ${c.ref === ri ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select>` : ""}</div></div>`;
+  const needs = tNeeds(), n = tCount();
+  $("#veil").className = "veil mid";
+  $("#veil").innerHTML = `<div class="panel center tpanel" role="dialog" aria-modal="true" aria-label="New editing ticket">
+    <div class="ph"><h3>New editing ticket</h3><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <div class="trow">
+      <label class="tq"><span>Campaign</span><select class="tsel" data-k="campaign">${camps.map(c => `<option value="${esc(c.id)}" ${c.id === T.campaign ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+      <label class="tq"><span>Batch</span><input class="tin2" data-f="batch" value="${esc(T.batch)}"></label>
+      <label class="tq" style="flex-basis:100%"><span>Notion link (script and brief)</span><input class="tin2" type="url" data-f="notion" value="${esc(T.notion)}" placeholder="https://www.notion.so/…"></label>
+      <button type="button" class="linkish" data-mode="demo" style="margin-left:auto">Or: ask the editor to make a demo</button>
+    </div>
+    <h4>1. References</h4>${formatsBar()}${refs}
+    <button type="button" class="ghost" data-taddref style="align-self:flex-start">+ Another reference</button>
+    <h4>2. Raw footage</h4>
+    <label class="drop" data-drop="clips"><input type="file" multiple accept="video/*,image/*,audio/*" data-clipfiles hidden>
+      <b>Drop your clips here</b><span>or click to choose them · hooks, demo, CTA, pictures: everything at once</span></label>
+    ${T.clips.length ? `<div class="tclips">${T.clips.map(clipTag).join("")}</div>` : `<p class="hint">Each Hook becomes its own video.${T.refs.some(r => (r.savedClips || []).length) ? " Saved demo and CTA clips are added for you, so new clips start as Hook." : ""}</p>`}
+    <div class="tfoot"><span class="${needs.length ? "tneed" : "hint"}">${needs.length ? "Still needs: " + esc(needs.join(", ")) : "Ready"}</span>
+      <button type="button" class="bgo" data-tcreate ${needs.length ? "disabled" : ""}>Create ticket · ${n} ${n === 1 ? "video" : "videos"}</button></div>
+  </div>`;
+  $("#veil").hidden = false;
+}
+function tSync(e) {
+  if (!T) return false;
+  const el = e.target, ri = el.dataset.ri, ci = el.dataset.ci, k = el.dataset.k, f = el.dataset.f;
+  if (!$(".tpanel") || !$(".tpanel").contains(el)) return false;
+  if (ci !== undefined && k) { T.clips[+ci][k] = k === "ref" ? +el.value : el.value; return true; }
+  if (ri !== undefined && k) { T.refs[+ri].a[k] = el.value; return true; }
+  if (ri !== undefined && f) { T.refs[+ri][f] = el.value; return f === "name"; }
+  if (k === "campaign") { if (!T.notion || T.notion === camp(T.campaign).notion) T.notion = camp(el.value).notion || ""; T.campaign = el.value; return true; }
+  if (f === "batch" || f === "folder" || f === "notion") { T[f] = el.value; return false; }
+  return false;
+}
+// clips dropped into the ticket: upload each one straight away
+const clipFiles = {};
+function tAddFiles(files) {
+  if (!T) return;
+  for (const f of files) {
+    if (!/^(video|image|audio)\//.test(f.type) && !/\.(mov|mp4|m4v|jpg|jpeg|png|heic|mp3|m4a|wav)$/i.test(f.name)) continue;
+    const c = {id: "c" + Math.random().toString(36).slice(2, 10), name: f.name, url: "", mime: f.type, size: f.size, tag: "", ref: 0, up: 0};
+    c.tag = f.type.startsWith("image/") ? "asset" : f.type.startsWith("audio/") ? "vo" : "";
+    T.clips.push(c); clipFiles[c.id] = f; tUpload(c);
+  }
+  defaultHooks(); drawTicket();
+}
+let editUp = {};
+async function editUpload(file) {
+  if (!file || !openId) return;
+  const vid = openId;
+  editUp = {vid, busy: true, p: 0, name: file.name};
+  const lab = $("#editLabel"), sub = $("#editSub"), bar = $("#editProg");
+  if (lab) lab.textContent = file.name; if (sub) sub.textContent = "Uploading… keep this page open"; if (bar) bar.hidden = false;
+  try {
+    const r = await ebUpload(file, p => { editUp.p = p; const i = $("#editProg i"); if (i) i.style.width = Math.round(p * 100) + "%"; });
+    editUp = {vid, key: r.id, name: file.name};
+    if (openId === vid) { $("#linkIn").value = ebFileUrl(r.id); if (lab) lab.textContent = "✓ " + file.name; if (sub) sub.textContent = "Uploaded. Tick the checks, then Done."; if (bar) bar.hidden = true; }
+  } catch (e) { editUp = {}; toast(e.message || "Upload failed"); if (sub) sub.textContent = "Upload failed. Drop it again."; if (bar) bar.hidden = true; }
+}
+async function tUpload(c) {
+  c.err = ""; c.up = 0.001;
+  try {
+    const r = await ebUpload(clipFiles[c.id], p => { c.up = Math.min(p, 0.999); const el = document.querySelector(`[data-clipprog="${c.id}"]`); if (el) el.style.width = Math.round(p * 100) + "%"; });
+    c.key = r.id; c.url = ebFileUrl(r.id); c.up = 1; delete clipFiles[c.id];
+  } catch (e) { c.err = e.message || "Upload failed"; }
+  if (T && T.clips.includes(c)) drawTicket();
+}
+async function tLoadClips() {
+  const m = String(T.folder).match(/folders\/([\w-]+)/) || String(T.folder).match(/[?&]id=([\w-]+)/);
+  if (!m) { T.err = "Paste the link of a Google Drive folder (it has /folders/ in it)."; T.loading = ""; drawTicket(); return; }
+  T.err = ""; T.loading = "Getting your clips from Google Drive…"; drawTicket();
+  const mcp = await claude.use("mcp");
+  if (!mcp) { T.loading = ""; T.err = "Google Drive isn't available here. Open the board on claude.ai while signed in."; drawTicket(); return; }
+  try {
+    let files = [], token = "";
+    for (let i = 0; i < 5; i++) {
+      const res = await mcp.callTool("Google Drive", "search_files", {query: `parentId = '${m[1]}' and (mimeType contains 'video/' or mimeType contains 'image/')`, pageSize: 100, excludeContentSnippets: true, orderBy: "modifiedTime desc", ...(token ? {pageToken: token} : {})});
+      const p = res.payload || {};
+      files = files.concat(p.files || []);
+      token = p.nextPageToken || "";
+      if (!token || !(p.files || []).length) break;
+    }
+    const seen = new Set(T.clips.map(c => c.id));
+    const fresh = files.filter(f => !seen.has(f.id)).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, {numeric: true}))
+      .map(f => ({id: f.id, name: f.title || "clip", url: f.viewUrl || `https://drive.google.com/file/d/${f.id}/view`, mime: f.mimeType || "",
+        tag: String(f.mimeType || "").startsWith("image/") ? "asset" : "", ref: 0}));
+    T.clips = T.clips.concat(fresh); defaultHooks();
+    T.loading = ""; T.err = fresh.length ? "" : "No videos or pictures found in that folder.";
+  } catch (e) {
+    T.loading = "";
+    T.err = {server_not_connected: "Connect Google Drive first: claude.ai → Settings → Connectors → Google Drive.",
+      needs_reauth: "Reconnect Google Drive: claude.ai → Settings → Connectors.",
+      approval_required: "Allow the board to use Google Drive when it asks, then click Get my clips again.",
+      not_in_manifest: "Google Drive isn't allowed for this board yet. Click Get my clips again and allow it."}[e && e.code]
+      || `Couldn't read the folder (${(e && e.message) || "unknown error"}). Is it shared with this Google account?`;
+  }
+  drawTicket();
+}
+async function tUploadRef(ri, file) {
+  if (!file) return;
+
+  T.refs[ri].uploading = 0.01; drawTicket();
+  try { const a = await ebUpload(file, p => { T.refs[ri].uploading = p; const el = document.querySelector(`[data-refprog="${ri}"]`); if (el) el.style.width = Math.round(p * 100) + "%"; });
+    T.refs[ri].uploading = 0; T.refs[ri].asset = a.id; T.refs[ri].assetName = file.name; T.refs[ri].link = ""; toast("Reference uploaded"); }
+  catch (e) { toast("Upload failed. Paste a link instead."); }
+  drawTicket();
+}
+async function tCreate() {
+  if (tNeeds().length) return;
+  const now = Date.now(), tid = "t" + now.toString(36);
+  const refs = T.refs.map((r, ri) => {
+    const mine = T.clips.filter(c => c.ref === ri && c.tag && !["hook", "hookdemo", "skip"].includes(c.tag)).map(({id, name, url, tag}) => ({id, name, url, tag}));
+    const have = new Set(mine.map(c => c.id));
+    return {...r, savedClips: mine.concat((r.savedClips || []).filter(c => !have.has(c.id)))};
+  });
+  try {
+    const notion = safeUrl(T.notion);
+    if (notion && !camp(T.campaign).notion) db.doc("campaigns/" + T.campaign).update({notion}).catch(() => {});
+    await db.doc("tickets/" + tid).set({campaign: T.campaign, batch: T.batch, folder: safeUrl(T.folder), notion, refs, clips: T.clips, created: new Date(now).toISOString()});
+    const count = {};
+    for (const c of T.clips.filter(c => c.tag === "hook" || c.tag === "hookdemo")) {
+      const r = refs[c.ref] || refs[0];
+      count[c.ref] = (count[c.ref] || 0) + 1;
+      const demoPick = String(r.a.demo).startsWith("Use the board demo: ") ? demosOf(T.campaign).find(d => "Use the board demo: " + d.name === r.a.demo) : null;
+      await db.collection("videos").add({campaign: T.campaign, batch: T.batch, kind: "video", ticketId: tid, refIndex: c.ref, hookClip: c.id,
+        format: r.name, name: (T.refs.length > 1 ? r.name + " · " : "") + String(c.name).replace(/\.[a-z0-9]{2,4}$/i, ""), raw: safeUrl(T.folder), ref: safeUrl(r.link), demo: demoPick ? demoPick.name : "", demoId: demoPick ? demoPick.id : "",
+        status: "todo", version: 0, round: 0, link: "", priority: false, blocks: false,
+        created: new Date(now).toISOString(), due: new Date(now + DAY).toISOString(),
+        history: [{at: new Date(now).toISOString(), by: "marcel", kind: "added", title: "Ticket created by Marcel", text: ""}]});
+    }
+    for (const r of refs) {
+      if (!r.save) continue;
+      const fid = r.fromFormat || "f" + now.toString(36) + Math.random().toString(36).slice(2, 6);
+      const {save, fromFormat, savedClips, name, open, ...rest} = r;
+      const old = formats[fid] || {};
+      await db.doc("formats/" + fid).set({campaign: T.campaign, name: /^Ref \d+$/.test(name) ? `${campName(T.campaign)} format ${new Date(now).getDate()}/${new Date(now).getMonth() + 1}` : name,
+        ref: rest, clips: savedClips, used: new Date(now).toISOString(), uses: (old.uses || 0) + 1}).catch(() => {});
+    }
+    toast(`Ticket created · ${tCount()} videos`); T = null; closePanel();
+  } catch (e) { toast(e.code === "quota_exceeded" ? "The board is full. Clear old batches." : "Couldn't create the ticket. Try again."); }
+}
+// ---------- approved: copy to Google Drive / Ready to post / <campaign> (the Poster picks it up from there) ----------
+const FOLDER = "application/vnd.google-apps.folder";
+const driveId = u => (String(u || "").match(/\/d\/([\w-]{20,})/) || String(u || "").match(/[?&]id=([\w-]{20,})/) || [])[1] || "";
+async function findOrMakeFolder(mcp, title, parent) {
+  const q = `title = '${title.replace(/'/g, "\\'")}' and mimeType = '${FOLDER}' and parentId = '${parent}' and trashed = false`;
+  const r = (await mcp.callTool("Google Drive", "search_files", {query: q, pageSize: 5, excludeContentSnippets: true})).payload || {};
+  if ((r.files || []).length) return r.files[0].id;
+  const made = (await mcp.callTool("Google Drive", "create_file", {title, contentMimeType: FOLDER, ...(parent === "root" ? {} : {parentId: parent})})).payload || {};
+  if (!made.id) throw new Error("Couldn't make the folder " + title);
+  return made.id;
+}
+async function sendToReady(v) {
+  const id = driveId(v.link);
+  if (!id) { await db.doc("videos/" + v.id).update({ready: {ok: false, why: "The link isn't a single Drive video, so download it yourself."}}).catch(() => {}); return; }
+  const mcp = await claude.use("mcp");
+  if (!mcp) { await db.doc("videos/" + v.id).update({ready: {ok: false, why: "Google Drive isn't available here."}}).catch(() => {}); return; }
+  try {
+    const root = await findOrMakeFolder(mcp, "Ready to post", "root");
+    const sub = await findOrMakeFolder(mcp, campName(v.campaign), root);
+    const meta = (await mcp.callTool("Google Drive", "get_file_metadata", {fileId: id, excludeContentSnippets: true})).payload || {};
+    const ext = (String(meta.title || "").match(/\.(mp4|mov|m4v)$/i) || [".mp4"])[0].toLowerCase();
+    const title = String(v.name || "video").replace(/[\/:*?"<>|]+/g, " ").trim() + ext;
+    const copy = (await mcp.callTool("Google Drive", "copy_file", {fileId: id, parentId: sub, title})).payload || {};
+    await db.doc("videos/" + v.id).update({ready: {ok: true, at: new Date().toISOString(), file: title, copyId: copy.id || ""}});
+    toast(`Copied to Ready to post / ${campName(v.campaign)}`);
+  } catch (e) {
+    const why = {server_not_connected: "Connect Google Drive in claude.ai Settings → Connectors.", needs_reauth: "Reconnect Google Drive in claude.ai Settings → Connectors.",
+      approval_required: "Allow Google Drive for the board when it asks.", not_in_manifest: "Allow Google Drive for the board when it asks."}[e && e.code] || ((e && e.message) || "Drive said no");
+    await db.doc("videos/" + v.id).update({ready: {ok: false, why}}).catch(() => {});
+    toast("Couldn't copy it to Drive: " + why);
+  }
+}
+
+// plain sentences for the editor
+function brief(v) {
+  const t = tickets[v.ticketId]; if (!t) return null;
+  const r = t.refs[v.refIndex] || t.refs[0];
+  const a = r.a, out = [];
+  out.push({"Follow the structure": "Follow the structure of the reference (same order and pace).", "Copy every edit": "Copy every edit of the reference: same cuts, zooms, text and effects.", "Just the vibe": "Just the vibe of the reference, the rest can change."}[a.close] || a.close);
+  out.push(a.hook === "My own words" ? `Text hook: “${r.hookText}”` : a.hook === "No text hook" ? "No text hook." : "Text hook: same as the reference.");
+  out.push(a.speed + ".");
+  out.push({"Cut it all": "Cut all dead space.", "Only cut the long gaps": "Only cut the long gaps.", "Same as reference": "Dead space: same as the reference."}[a.dead]);
+  out.push(`Music: ${a.music.toLowerCase()}.`, `Captions: ${a.captions.toLowerCase()}${a.captions === "No captions" || a.place === a.captions ? "" : ", placed " + a.place.toLowerCase().replace("same as reference", "like the reference")}.`, `Ending: ${a.ending.toLowerCase()}.`);
+  out.push(a.demo.startsWith("Use the board demo: ") ? `Demo: use “${a.demo.slice(20)}” from the board.` : a.demo.startsWith("It's in") ? "Demo: it's in the footage (the clip tagged Demo)." : `Demo: ${a.demo.toLowerCase()}.`);
+  if (r.spell) out.push(`Spell exactly: ${r.spell}`);
+  if (r.extra) out.push(r.extra);
+  const mine = t.clips.filter(c => (c.ref || 0) === (v.refIndex || 0));
+  const hook = t.clips.find(c => c.id === v.hookClip);
+  const seen = new Set();
+  const other = mine.filter(c => c.tag && c.tag !== "hook" && c.tag !== "hookdemo" && c.tag !== "skip").concat(r.savedClips || []).filter(c => !seen.has(c.id) && seen.add(c.id));
+  return {ref: r, lines: out, hook, other, types: r.types, notion: safeUrl(r.notion) || safeUrl(t.notion) || safeUrl(camp(v.campaign).notion)};
+}
+
+// ---------- "Fix it" ----------
+function openFix(id, coach) {
+  const v = vids.find(x => x.id === id); if (!v) return;
+  openId = id; fixOpen = true;
+  $("#veil").className = "veil mid";
+  $("#veil").innerHTML = `<div class="panel center" role="dialog" aria-modal="true" aria-label="What needs fixing">
+    <div class="ph"><h3>${coach ? "What does the coach want fixed?" : "What needs fixing?"}</h3><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <span class="nm" style="font-size:18px;font-weight:700;color:var(--mid)">${esc(v.name)}</span>
+    <textarea id="noteIn" class="bigin" rows="4" aria-label="What needs fixing"></textarea>
+    <label class="row" style="align-items:center;gap:8px;color:var(--mid)"><input type="checkbox" id="toList" checked style="width:20px;height:20px"> Remember this for next time (adds it to the checklist)</label>
+    <button type="button" class="bno" data-act="${coach ? "coachno" : "revise"}">Send to editor</button></div>`;
+  $("#veil").hidden = false;
+  setTimeout(() => $("#noteIn")?.focus(), 50);
+}
+
+// ---------- events ----------
+document.addEventListener("click", async e => {
+  if (e.target.id === "veil") { closePanel(); return; }
+  const t = e.target.closest("button, [data-close]");
+  if (!t) return;
+  if (t.dataset.close !== undefined) closePanel();
+  if (t.dataset.camp) { pick = t.dataset.camp; render(); }
+  if (t.dataset.open) { openId = t.dataset.open; renderPanel(); }
+  if (t.dataset.more) { expanded[t.dataset.more] = true; render(); }
+  if (t.dataset.list) { showList = showList === t.dataset.list ? null : t.dataset.list; render(); if (showList) $("#doneBox").scrollIntoView({behavior: "smooth"}); }
+  if (t.dataset.editcamp) openCamp(t.dataset.editcamp);
+  if (t.dataset.archive) archiveBatch(t.dataset.archive);
+  if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); toast("Copied"); } catch (_) { toast("Select the name and copy it"); } }
+  if (t.dataset.mode && !t.dataset.act) openAdd(t.dataset.mode);
+  if (t.dataset.act === "add") doAdd(t.dataset.mode);
+  else if (t.dataset.act === "savecamp") saveCamp(t.dataset.id);
+  else if (t.dataset.act === "delcamp") delCamp(t.dataset.id);
+  else if (t.dataset.act) act(t.dataset.act).catch(() => {});
+  if (t.id === "addBtn") openTicket();
+  if (t.id === "lookBtn") { const L = document.documentElement.dataset.look === "night" ? "day" : "night"; document.documentElement.dataset.look = L; try { localStorage.setItem("eb.look", L); } catch (e) {} }
+  if (t.dataset.taddref !== undefined) { T.refs.push(newRef(T.refs.length + 1)); drawTicket(); }
+  if (t.dataset.tdelref) { T.refs.splice(+t.dataset.tdelref, 1); if (!T.refs.length) T.refs.push(newRef(1)); T.clips.forEach(c => { if (c.ref >= T.refs.length) c.ref = 0; }); drawTicket(); }
+  if (t.dataset.tclearref) { const r = T.refs[+t.dataset.tclearref]; r.asset = ""; r.assetName = ""; drawTicket(); }
+  if (t.dataset.ttype) { const [ri, ty] = t.dataset.ttype.split("|"); const r = T.refs[+ri]; r.types = r.types.includes(ty) ? r.types.filter(x => x !== ty) : [...r.types, ty]; drawTicket(); }
+  if (t.dataset.retry !== undefined) { const c = T.clips[+t.dataset.retry]; if (c && clipFiles[c.id]) { tUpload(c); drawTicket(); } else if (c) { T.clips.splice(+t.dataset.retry, 1); drawTicket(); } }
+  if (t.dataset.tformat) useFormat(t.dataset.tformat);
+  if (t.dataset.topen) { T.refs[+t.dataset.topen].open = true; drawTicket(); }
+  if (t.dataset.tsdel) { const [ri, k] = t.dataset.tsdel.split("|").map(Number); T.refs[ri].savedClips.splice(k, 1); drawTicket(); }
+  if (t.dataset.tfdel) { const f = formats[t.dataset.tfdel]; if (f && confirm(`Delete the saved format “${f.name}”? Videos already made keep their instructions.`)) db.doc("formats/" + t.dataset.tfdel).delete().catch(() => toast("Couldn't delete. Try again.")); }
+  if (t.dataset.tcreate !== undefined) tCreate();
+  if (t.dataset.role) { viewAsEditor = t.dataset.role === "editor"; closePanel(); }
+  if (t.id === "openAll") { showAll = true; render(); }
+  if (t.id === "backSimple") { showAll = false; render(); }
+  if (t.dataset.quick) {
+    openId = t.dataset.id; t.disabled = true;
+    await act(t.dataset.quick).catch(() => {});
+    openId = null; render();
+  }
+  if (t.dataset.fix) openFix(t.dataset.fix, !!t.dataset.coach);
+  if (t.id === "copyCoach") {
+    const list = live().filter(v => v.status === "coach" && safeUrl(v.link));
+    const text = list.map(v => `${campName(v.campaign)} · ${v.name}: ${v.link}`).join("\n");
+    try { await navigator.clipboard.writeText(text); toast(`${list.length} links copied`); } catch (_) { toast("Couldn't copy"); }
+  }
+  if (t.id === "asEditor") { viewAsEditor = !viewAsEditor; render(); }
+  if (t.id === "copyDone") {
+    const list = live().filter(v => v.status === "coach" && (pick === "all" || v.campaign === pick) && safeUrl(v.link));
+    const text = list.map(v => `${campName(v.campaign)} · ${v.name}: ${v.link}`).join("\n");
+    try { await navigator.clipboard.writeText(text); toast(`${list.length} links copied`); } catch (_) { toast("Couldn't copy"); }
+  }
+});
+document.addEventListener("change", async e => {
+  if (T && e.target.dataset?.tsave !== undefined) { T.refs[+e.target.dataset.tsave].save = e.target.checked; return; }
+  if (e.target.dataset?.clipfiles !== undefined) { tAddFiles([...e.target.files]); e.target.value = ""; return; }
+  if (e.target.dataset?.editfile !== undefined) { editUpload(e.target.files[0]); e.target.value = ""; return; }
+  if (e.target.dataset?.tupref !== undefined) { tUploadRef(+e.target.dataset.tupref, e.target.files[0]); return; }
+  if (tSync(e)) { drawTicket(); return; }
+  const f = e.target.dataset?.flag;
+  if (f) { const v = vids.find(x => x.id === openId); if (v) await save(v, {[f]: e.target.checked}, null).catch(() => {}); }
+});
+document.addEventListener("input", e => { if (T && e.target.matches(".tpanel input, .tpanel textarea")) { tSync(e); const f = $(".tfoot"); if (f && ["link", "notion"].includes(e.target.dataset.f)) drawTicketFoot(); } });
+function drawTicketFoot() { const needs = tNeeds(), n = tCount(); const f = $(".tfoot"); if (!f) return;
+  f.querySelector("span").className = needs.length ? "tneed" : "hint"; f.querySelector("span").textContent = needs.length ? "Still needs: " + needs.join(", ") : "Ready";
+  const b = f.querySelector("button"); b.disabled = !!needs.length; b.textContent = `Create ticket · ${n} ${n === 1 ? "video" : "videos"}`; }
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#veil").hidden) closePanel(); });
+setInterval(() => { if (!document.querySelector(".panel :focus, .panel input:checked")) render(); }, 60000);
+
+// ---------- data ----------
+function status(t) { const el = $("#status"); el.hidden = !t; el.textContent = t || ""; }
+render();
+(async () => {
+  const user = await claude.use("user");
+  if (!user) return;
+  me.owner = (await user.isOwner()) ?? false;
+  $("#who").textContent = window.__me ? window.__me.name : "";
+  $("#peopleBtn").hidden = !me.owner;
+  db = await claude.use("db");
+  if (!db) return;
+  const timer = setTimeout(() => status("Can't reach the board's data yet. It may be out of date."), 10000);
+  const done = k => { loaded[k] = true; if (loaded.c && loaded.v) { clearTimeout(timer); status(""); } };
+  db.collection("campaigns").onSnapshot(s => {
+    camps = s.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => (a.order || 99) - (b.order || 99));
+    if (!s.metadata.fromCache) done("c");
+    if (!openId || !document.querySelector(".panel :focus")) render();
+  }, () => { clearTimeout(timer); status("The board's data isn't available right now."); });
+  db.collection("formats").onSnapshot(s => { formats = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (T && !document.activeElement?.matches?.(".tpanel input, .tpanel textarea")) drawTicket(); }, () => {});
+  db.collection("tickets").onSnapshot(s => { tickets = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (openId && !panelBusy()) renderPanel(); }, () => {});
+  db.collection("videos").onSnapshot(s => {
+    vids = s.docs.map(d => ({id: d.id, ...d.data()}));
+    if (!s.metadata.fromCache) done("v");
+    if (!openId || !document.querySelector(".panel :focus")) render();
+  }, () => { clearTimeout(timer); status("The board's data isn't available right now."); });
+  render();
+})();
+}
+</script>
+</body>
+</html>
