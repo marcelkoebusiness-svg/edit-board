@@ -387,7 +387,26 @@ let showAll = false;
 // ---------- batches: videos of the same campaign, batch and format belong together ----------
 let openGroups = new Set(), queue = [], queueTotal = 0;
 const gkey = v => v.kind === "demo" ? "demo|" + v.id : [v.campaign, v.batch || "", v.format || ""].join("|");
-function groupsOf(list) { const m = new Map(); list.forEach(v => { const k = gkey(v); if (!m.has(k)) m.set(k, []); m.get(k).push(v); }); return [...m].map(([k, l]) => ({k, l})); }
+// the batch name is a date like "8 Dec": older batches first, then the earliest due time. "Do first" always on top.
+const MON = {jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11};
+function batchTime(b) {
+  const m = String(b || "").toLowerCase().match(/(\d{1,2})\s*([a-z]{3})/) || String(b || "").toLowerCase().match(/([a-z]{3})[a-z]*\s*(\d{1,2})/);
+  if (!m) return Infinity;
+  const [d, mo] = /\d/.test(m[1]) ? [+m[1], MON[m[2]]] : [+m[2], MON[m[1]]];
+  if (mo === undefined) return Infinity;
+  const now = new Date(); let t = new Date(now.getFullYear(), mo, d).getTime();
+  if (t - now.getTime() > 120 * DAY) t = new Date(now.getFullYear() - 1, mo, d).getTime();
+  else if (now.getTime() - t > 240 * DAY) t = new Date(now.getFullYear() + 1, mo, d).getTime();
+  return t;
+}
+function groupsOf(list, keepOrder) {
+  const m = new Map(); list.forEach(v => { const k = gkey(v); if (!m.has(k)) m.set(k, []); m.get(k).push(v); });
+  const gs = [...m].map(([k, l]) => ({k, l}));
+  if (keepOrder) return gs;
+  const due = l => Math.min(...l.map(v => new Date(v.due || 0).getTime() || Infinity));
+  return gs.sort((a, b) => (b.l.some(v => v.priority) - a.l.some(v => v.priority)) || (b.l.some(v => v.status === "revision") - a.l.some(v => v.status === "revision"))
+    || batchTime(a.l[0].batch) - batchTime(b.l[0].batch) || due(a.l) - due(b.l));
+}
 const gTitle = l => `${campName(l[0].campaign)} · ${l[0].kind === "demo" ? "Demo: " + l[0].name : l[0].format || "No format"}`;
 const gSub = l => `${l[0].batch ? l[0].batch + " · " : ""}${l.length} ${l.length === 1 ? "video" : "videos"}`;
 function startQueue(ids) { queue = ids.slice(); queueTotal = ids.length; if (!queue.length) return; openId = queue[0]; fixOpen = false; renderPanel(); }
