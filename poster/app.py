@@ -503,7 +503,19 @@ class Handler(BaseHTTPRequestHandler):
                         out.append(engine._call("GET", f"/analytics?postId={pid}", engine.load_key(), tries=1))
                     except Exception as e:  # noqa
                         out.append({"id": pid, "error": str(e)[:300]})
-                self._json({"ids": ids, "raw": out})
+                lst = []
+                if q.get("list"):
+                    frm = (engine.dt.date.today() - engine.dt.timedelta(days=5)).isoformat()
+                    for page in range(1, 6):
+                        res = engine._call("GET", f"/analytics?source=late&limit=100&page={page}&fromDate={frm}", engine.load_key(), tries=1)
+                        items = res.get("posts") or res.get("data") or []
+                        lst += [{k: it.get(k) for k in ("postId", "latePostId", "_id", "id", "platform")} | {"views": (it.get("analytics") or {}).get("views"),
+                                "plats": [[p.get("platform"), (p.get("analytics") or {}).get("views")] for p in it.get("platformAnalytics") or []]}
+                                for it in items if any(str(it.get(k)) in ids for k in ("postId", "latePostId", "_id", "id"))]
+                        if not items or len(items) < 100:
+                            break
+                    lst.append({"keys": list(res.keys()), "pagination": res.get("pagination")})
+                self._json({"ids": ids, "raw": out, "list": lst})
             elif u.path == "/api/calendar":
                 self._json(calendar_data(q.get("refresh") == "1"))
             elif u.path == "/api/campaigns":
