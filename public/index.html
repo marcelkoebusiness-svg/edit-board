@@ -117,7 +117,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .fpick:hover{border-color:var(--ink)}.fcard.on .fpick{border-color:#0f8a4a;cursor:default}
 .fpick video,.fph{width:100%;height:90px;border-radius:10px;background:#1e293b;object-fit:cover;display:flex;align-items:center;justify-content:center;color:#fff;font-size:34px;font-weight:700}
 .fname{font-weight:700;font-size:16px}.fmeta{font-size:12px;color:var(--mid);min-height:1em}
-.fdel{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;width:26px;height:26px;cursor:pointer}
+.fdel{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.7);color:#fff;border-radius:999px;padding:5px 10px;font:600 12px/1 inherit;cursor:pointer}.fdel:hover{background:#c0262d}
 .saved{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.saved b{width:100%}
 .schip{background:var(--soft,#f1f1f1);border-radius:999px;padding:4px 10px;font-size:13px}
 .check{display:flex;gap:8px;align-items:center;font-weight:600}
@@ -509,6 +509,11 @@ function panelBusy() {
 let fixOpen = false;
 function renderPanel() {
   if (fixOpen) return;
+  const old = $("#veil .panel"), top = old ? old.scrollTop : 0;
+  renderPanelNow();
+  const nw = $("#veil .panel"); if (nw && old) nw.scrollTop = top;
+}
+function renderPanelNow() {
   const v = vids.find(x => x.id === openId);
   if (!v) { closePanel(); return; }
   const R = reviewer();
@@ -888,7 +893,7 @@ function formatsBar() {
       <span class="fname">${esc(f.name)}</span><span class="fmeta">${esc((r.types || []).join(", "))}</span>
       <span class="fmeta">${clips.length ? "Has: " + esc([...new Set(clips)].join(", ")) : "No saved clips"}</span>
       <span class="fmeta">${inUse.has(id) ? "✓ Added" : f.uses ? `Used ${f.uses}×` : ""}</span></button>
-      <button type="button" class="fdel" data-tfdel="${esc(id)}" aria-label="Delete saved format ${esc(f.name)}">×</button></div>`; }).join("")}</div>`;
+      <button type="button" class="fdel" data-tfdel="${esc(id)}" aria-label="Delete saved format ${esc(f.name)}">🗑 Delete</button></div>`; }).join("")}</div>`;
 }
 function openTicket() {
   const cid0 = pick !== "all" ? pick : (camps[0] || {}).id || "";
@@ -918,7 +923,11 @@ const tCount = () => T.clips.filter(c => c.tag === "hook" || c.tag === "hookdemo
 let drawing = false;
 function drawTicket() {
   if (drawing || !T) return; drawing = true;
+  const pan = $(".tpanel"), top = pan ? pan.scrollTop : 0, fb = $(".tpanel .fbar"), left = fb ? fb.scrollLeft : 0;
+  const ae = document.activeElement, key = ae && pan && pan.contains(ae) ? [...ae.attributes].filter(a => a.name.startsWith("data-")).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join("") : "";
   try { drawTicketNow(); } finally { drawing = false; }
+  const p2 = $(".tpanel"); if (p2) { p2.scrollTop = top; const f2 = $(".tpanel .fbar"); if (f2) f2.scrollLeft = left;
+    if (key) { const el = p2.querySelector(ae.tagName.toLowerCase() + key); if (el) el.focus({preventScroll: true}); } }
 }
 function drawTicketNow() {
   const sel = (k, opts, val, ri) => `<select class="tsel" data-ri="${ri}" data-k="${k}">${opts.map(o => `<option ${o === val ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
