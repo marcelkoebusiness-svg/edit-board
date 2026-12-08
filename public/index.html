@@ -968,6 +968,7 @@ function drawTicketNow() {
     <div class="chips">${VTYPES.map(t => `<button type="button" class="chip" data-ttype="${ri}|${esc(t)}" aria-pressed="${r.types.includes(t)}">${esc(t)}</button>`).join("")}</div>
     <b>Instructions</b>
     <div class="tgrid">${ASK.map(([k, label, opts]) => `<label class="tq"><span>${esc(label)}</span>${sel(k, k === "demo" && demos.length ? [...opts, ...demos.map(d => "Use the board demo: " + d.name)] : opts, r.a[k], ri)}</label>`).join("")}</div>
+    ${T.campaign && !demos.length ? `<span class="hint">Demo needs fixing first? There's no demo on the board for ${esc(campName(T.campaign))} yet. <button type="button" class="linkish" data-mode="demo">Make the demo ticket first</button>, then come back here and pick “Use the board demo”.</span>` : ""}
     ${r.a.hook === "My own words" ? `<label class="tq"><span>Your hook text</span><input class="tin2" data-ri="${ri}" data-f="hookText" value="${esc(r.hookText)}"></label>` : ""}
     <label class="tq"><span>Spell these exactly (brand names, @handles)</span><input class="tin2" data-ri="${ri}" data-f="spell" value="${esc(r.spell)}" placeholder="e.g. OpenArt, @openart.ai"></label>
     <label class="tq"><span>Notion page for this format (optional, if it has its own)</span><input class="tin2" type="url" data-ri="${ri}" data-f="notion" value="${esc(r.notion || "")}" placeholder="https://www.notion.so/…"></label>
