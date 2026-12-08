@@ -492,30 +492,6 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path in ("/calendar", "/calendar/"):
                 with open(os.path.join(HERE, "calendar.html"), encoding="utf-8") as f:
                     self._send(200, f.read(), "text/html; charset=utf-8")
-            elif u.path == "/api/views-check":
-                # what Zernio returns for the last few posts of one Zernio group (to see why views look wrong)
-                grp = q.get("group", "")
-                ids = [x for e in engine.load_log() if e.get("group") == grp
-                       for x in str(e.get("post_id") or "").split(",") if x and x != "?"][-4:]
-                out = []
-                for pid in ids:
-                    try:
-                        out.append(engine._call("GET", f"/analytics?postId={pid}", engine.load_key(), tries=1))
-                    except Exception as e:  # noqa
-                        out.append({"id": pid, "error": str(e)[:300]})
-                lst = []
-                if q.get("list"):
-                    frm = (engine.dt.date.today() - engine.dt.timedelta(days=5)).isoformat()
-                    for page in range(1, 6):
-                        res = engine._call("GET", f"/analytics?source=late&limit=100&page={page}&fromDate={frm}", engine.load_key(), tries=1)
-                        items = res.get("posts") or res.get("data") or []
-                        lst += [{k: it.get(k) for k in ("postId", "latePostId", "_id", "id", "platform")} | {"views": (it.get("analytics") or {}).get("views"),
-                                "plats": [[p.get("platform"), (p.get("analytics") or {}).get("views")] for p in it.get("platformAnalytics") or []]}
-                                for it in items if any(str(it.get(k)) in ids for k in ("postId", "latePostId", "_id", "id"))]
-                        if not items or len(items) < 100:
-                            break
-                    lst.append({"keys": list(res.keys()), "pagination": res.get("pagination")})
-                self._json({"ids": ids, "raw": out, "list": lst})
             elif u.path == "/api/calendar":
                 self._json(calendar_data(q.get("refresh") == "1"))
             elif u.path == "/api/campaigns":

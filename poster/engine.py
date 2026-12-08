@@ -1229,6 +1229,9 @@ def fetch_views(key, oldest_day=None, force=False):
     frm = oldest_day or (dt.date.today() - dt.timedelta(days=60)).isoformat()
     frm = max(frm, (dt.date.today() - dt.timedelta(days=365)).isoformat())
     views = dict(cache.get("views") or {})
+    # Zernio lists one item per platform (Instagram, TikTok, YouTube…) with the same latePostId:
+    # add them up, so a post's views are the total over all its platforms
+    per_post, seen = {}, set()
     try:
         page = 1
         while page <= 50:
@@ -1238,14 +1241,22 @@ def fetch_views(key, oldest_day=None, force=False):
                 v = _views_of(it)
                 if v is None:
                     continue
-                for k in ("latePostId", "postId", "_id", "id"):
-                    if it.get(k):
-                        views[str(it[k])] = v
+                own = str(it.get("_id") or it.get("id") or "")
+                if own:
+                    views[own] = v
+                parent = str(it.get("latePostId") or it.get("postId") or "")
+                if parent and parent != own:
+                    if (parent, own) not in seen:
+                        seen.add((parent, own))
+                        per_post[parent] = per_post.get(parent, 0) + v
+                elif parent:
+                    per_post[parent] = max(per_post.get(parent, 0), v)
             pg = res.get("pagination") or {}
             total_pages = _num(pg.get("totalPages") or pg.get("pages")) or 0
             if not items or (total_pages and page >= total_pages) or (not total_pages and len(items) < 100):
                 break
             page += 1
+        views.update(per_post)
         cache = {"views": views, "updated": dt.datetime.now().isoformat(timespec="seconds"), "error": None}
     except ZernioError as e:
         msg = str(e)
