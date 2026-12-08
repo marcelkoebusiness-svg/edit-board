@@ -84,6 +84,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .sw button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .turn{margin:0;font-size:clamp(30px,6vw,40px);font-weight:700;letter-spacing:-.02em;line-height:1.05}
 .big{border:2px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px;background:var(--card)}
+.bside{display:flex;gap:8px;align-items:center;margin-left:auto}.vdel{width:44px;height:44px;flex:none;border-radius:12px;border:1px solid var(--line);background:transparent;font-size:18px;cursor:pointer;opacity:.6;margin-left:auto}.vdel:hover{opacity:1;border-color:var(--bad);background:var(--bad-soft)}.bside .vdel{margin-left:0}
 .big.red{border:3px solid #d92d20}.big.blk{border:3px solid var(--ink)}.big.coach{border:3px solid #5865f2}
 .big .row1{display:flex;gap:16px;align-items:center}
 .thumb{width:64px;height:112px;border-radius:12px;background:#1d2a3a;flex:none;display:grid;place-items:center;text-decoration:none;position:relative;overflow:hidden}
@@ -386,10 +387,10 @@ function render() {
     const coach = all.filter(v => v.status === "coach").sort((a, b) => (a.approvedAt || "").localeCompare(b.approvedAt || ""));
     mine = review.length + coach.length;
     html = review.map(v => `<div class="big blk"><div class="row1">${thumb(v)}<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
-        <span class="nm">${esc(v.name)}</span><b>Watch it. Is it good?</b><span class="tl">${esc(campName(v.campaign))}${v.round ? " · fixed version" : ""}</span></div></div>
+        <span class="nm">${esc(v.name)}</span><b>Watch it. Is it good?</b><span class="tl">${esc(campName(v.campaign))}${v.round ? " · fixed version" : ""}</span></div>${me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : ""}</div>
         <div class="two"><button type="button" class="bgo" data-quick="approve" data-id="${esc(v.id)}">Good</button><button type="button" class="bno" data-fix="${esc(v.id)}">Fix it</button></div></div>`).join("")
       + coach.map(v => `<div class="big coach"><div class="row1">${thumb(v)}<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
-        <span class="nm">${esc(v.name)}</span><b>What did the coach say?</b><span class="tl">${esc(campName(v.campaign))}</span></div></div>
+        <span class="nm">${esc(v.name)}</span><b>What did the coach say?</b><span class="tl">${esc(campName(v.campaign))}</span></div>${me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : ""}</div>
         <div class="two"><button type="button" class="bgo" data-quick="coachok" data-id="${esc(v.id)}">Coach: good</button><button type="button" class="bno" data-fix="${esc(v.id)}" data-coach="1">Coach: fix it</button></div></div>`).join("");
     const working = all.filter(v => ["todo", "editing", "revision"].includes(v.status)).length, ready = all.filter(v => v.status === "done").length;
     $("#quiet").innerHTML = `Editor is working on: ${working} · Ready to post: ${ready} ·
@@ -404,7 +405,7 @@ function render() {
       const lab = fix ? `<span class="lbl red">FIX: ${esc(fix.text.slice(0, 60))}${fix.text.length > 60 ? "…" : ""}</span>` : v.priority ? `<span class="lbl blk">DO THIS FIRST</span>` : `<span class="lbl grey">NEW</span>`;
       return `<div class="big ${cls}"><div class="row1">${thumb(v)}<div style="display:flex;flex-direction:column;gap:8px;min-width:0">
         <span class="nm">${esc(v.name)}</span>${lab}<span class="tl ${isLate(v) ? "late" : ""}">${esc(campName(v.campaign))} · ${esc(left(v))}</span></div>
-        <button type="button" class="bopen" data-open="${esc(v.id)}">Open</button></div></div>`;
+        <div class="bside">${me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : ""}<button type="button" class="bopen" data-open="${esc(v.id)}">Open</button></div></div></div>`;
     }).join("");
     const waitingDemo = all.filter(v => ["todo", "editing", "revision"].includes(v.status) && blocker(v)).length;
     const waiting = all.filter(v => v.status === "review").length;
@@ -1173,6 +1174,8 @@ function openFix(id, coach) {
 
 // ---------- events ----------
 document.addEventListener("click", async e => {
+  const dv = e.target.closest?.("[data-delv]");
+  if (dv && me.owner) { const v = vids.find(x => x.id === dv.dataset.delv); if (v && confirm(`Delete “${v.name}” from the board?\n\nThis can't be undone.`)) { try { await db.doc("videos/" + v.id).delete(); toast("Deleted"); } catch { toast("Couldn't delete it. Try again."); } } return; }
   if (e.target.id === "veil") { closePanel(); return; }
   const t = e.target.closest("button, [data-close]");
   if (!t) return;
