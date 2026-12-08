@@ -225,8 +225,10 @@ app.get("/_blob/*key", need(), needR2, fileLink);
 
 // the Poster on Marcel's Mac: list approved videos and mark them as taken (needs POSTER_TOKEN)
 const posterAuth = (req, res, next) => {
+  // the Poster sends a fingerprint (sha256) of the token, so any characters in the token work
   const t = process.env.POSTER_TOKEN, got = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  if (!t || got.length !== t.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(t))) return res.status(401).json({ error: "Wrong Poster token." });
+  const want = t ? crypto.createHash("sha256").update(t, "utf8").digest("hex") : "";
+  if (!t || got.length !== want.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) return res.status(401).json({ error: "Wrong Poster token." });
   next();
 };
 app.get("/api/poster/ready", posterAuth, needR2, async (req, res) => {

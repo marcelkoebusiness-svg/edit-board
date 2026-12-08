@@ -58,6 +58,7 @@ button{font:inherit;font-weight:700;font-size:17px;padding:14px;border-radius:14
 
 # ---------- approved videos from the Edit board ----------
 def _eb_token():
+    """A fingerprint (sha256) of the shared token: plain letters, whatever characters the token has."""
     t = os.environ.get("POSTER_TOKEN", "").strip()
     if not t:
         try:
@@ -65,7 +66,7 @@ def _eb_token():
                 t = f.read().strip()
         except OSError:
             t = ""
-    return t
+    return hashlib.sha256(t.encode("utf-8")).hexdigest() if t else ""
 
 
 _READY = {"at": 0, "videos": [], "error": ""}
