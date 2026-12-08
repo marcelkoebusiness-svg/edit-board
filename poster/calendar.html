@@ -296,29 +296,31 @@ function renderStatus() {
   }
   $("#vupd").onclick = async () => { $("#vupd").textContent = "Updating…"; await load(true); };
 }
+function renderRunway() {
+  $("#runway").innerHTML = D.campaigns.map(c => {
+    const r = runway(c), k = c.coming || {}, target = Math.max(1, c.target || 1);
+    const atEditor = (k.editing || 0) + (k.review || 0) + (k.ready || 0), coming = atEditor + (k.poster || 0);
+    const planned = r.last ? Math.max(0, r.left) : 0;
+    // days the scheduled posts cover + days the videos still coming will cover
+    const extra = Math.floor(coming / target), total = planned + extra;
+    const filmBy = add(D.today, Math.max(0, total - 2));
+    const badge = total <= 0 ? `<span class="badge now">Record now</span>`
+      : total <= 2 ? `<span class="badge soon">Record soon</span>` : `<span class="badge ok">On track · film by ${fmtShort(filmBy)}</span>`;
+    const big = total <= 0 ? `Nothing left` : `${total === 1 ? "1 day" : total + " days"} <small>of posts left</small>`;
+    const parts = [];
+    parts.push(r.last ? `${planned === 1 ? "1 day" : planned + " days"} scheduled (through ${fmtShort(r.last)})` : "nothing scheduled");
+    const sub = [k.editing ? `${k.editing} with the editor` : "", k.review ? `${k.review} for review` : "", k.ready ? `${k.ready} approved` : "", k.poster ? `${k.poster} in Posting, not scheduled` : ""].filter(Boolean);
+    if (coming) parts.push(`+ ${coming} ${coming === 1 ? "video" : "videos"} coming (${sub.join(", ")}) ≈ ${extra === 1 ? "1 more day" : extra + " more days"}`);
+    return `<div class="run"><h3>${esc(c.name)} <span>${c.target} a day</span></h3><div class="big num">${big}</div><p>${parts.join("<br>")}</p>${badge}</div>`;
+  }).join("");
+}
 function render() {
   renderStatus();
   if (!D.posts.length) {
-    $("#runway").innerHTML = `<div class="empty">Nothing scheduled yet. Once you schedule posts, they show up here.</div>`;
-    $("#board").innerHTML = ""; $("#week").innerHTML = ""; return;
+    renderRunway();
+    $("#board").innerHTML = `<div class="empty">Nothing scheduled yet. Once you schedule posts, they show up here.</div>`; $("#week").innerHTML = ""; return;
   }
-  // runway cards
-  $("#runway").innerHTML = D.campaigns.map(c => {
-    const r = runway(c);
-    let badge, big, line;
-    if (!r.last) {
-      badge = `<span class="badge now">Record now</span>`;
-      big = `Nothing planned`;
-      line = D.first[c.id] ? `Last post went out ${fmtShort(lastPostDay(c.id))}.` : "Nothing scheduled for this campaign yet.";
-    } else {
-      const left = r.left;
-      badge = left <= 0 ? `<span class="badge now">Record now: runs out today</span>`
-            : left <= 2 ? `<span class="badge soon">Record soon</span>` : `<span class="badge ok">On track</span>`;
-      big = `${left <= 0 ? "Today" : left === 1 ? "1 day" : left + " days"} <small>${left > 0 ? "left" : "is the last day"}</small>`;
-      line = `Planned through ${fmtShort(r.last)}, ${r.upcoming} ${r.upcoming === 1 ? "post" : "posts"} still to go out.`;
-    }
-    return `<div class="run"><h3>${esc(c.name)} <span>${c.target} a day</span></h3><div class="big num">${big}</div><p>${line}</p>${badge}</div>`;
-  }).join("");
+  renderRunway();
 
   // grid
   const start = add(D.today, offset - PAST), days = Array.from({length: PAST + AHEAD + 1}, (_, i) => add(start, i));

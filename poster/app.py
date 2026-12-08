@@ -195,6 +195,10 @@ def calendar_data(refresh_views=False):
         posts.append({"campaign": cid, "group": e.get("group", ""), "day": w.date().isoformat(),
                       "time": w.strftime("%H:%M"), "when": w.isoformat(), "file": name, "views": views,
                       "source": e.get("source")})
+    for c in camps:
+        pl = _pipeline_for(c["name"])
+        c["coming"] = {"poster": _waiting_in_poster(c["id"]), "ready": int(pl.get("ready", 0)),
+                       "review": int(pl.get("review", 0)), "editing": int(pl.get("editing", 0))}
     now = engine.dt.datetime.now(tz)
     return {"campaigns": camps, "posts": posts, "today": now.date().isoformat(), "now": now.isoformat(),
             "timezone": s["timezone"], "views_updated": vc.get("updated"), "views_error": vc.get("error"), "views_loading": bool(vc.get("loading"))}
@@ -203,6 +207,46 @@ def calendar_data(refresh_views=False):
 # ---------- videos approved on the Edit board (copied to Google Drive / Ready to post / <campaign>) ----------
 def _camp_name(cid):
     return next((c["name"] for c in campaigns.list_campaigns() if c["id"] == (cid or "airlearn")), "")
+
+
+_PIPE = {"at": 0, "campaigns": {}, "error": ""}
+
+
+def _eb_pipeline():
+    """Videos still on the Edit board per campaign name: editing / review / ready (asked at most every 60 s)."""
+    import urllib.request
+    tok = _eb_token()
+    if not tok:
+        return {"campaigns": {}, "error": "no_token"}
+    if time.time() - _PIPE["at"] < 60:
+        return _PIPE
+    try:
+        req = urllib.request.Request(EDITBOARD + "/api/poster/pipeline", headers={"Authorization": "Bearer " + tok})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            _PIPE.update(at=time.time(), campaigns=json.load(r).get("campaigns", {}), error="")
+    except Exception as e:  # noqa
+        _PIPE.update(at=time.time(), error=str(e)[:200])
+    return _PIPE
+
+
+def _pipeline_for(name):
+    """Match a Poster campaign to an Edit board campaign by name ("OpenArt id krea" ~ "OpenArt")."""
+    pipe = _eb_pipeline().get("campaigns", {})
+    n = name.strip().lower()
+    for k, v in pipe.items():
+        k2 = k.strip().lower()
+        if k2 == n or n.startswith(k2 + " ") or k2.startswith(n + " ") or n.split(" ")[0] == k2.split(" ")[0]:
+            return v
+    return {"editing": 0, "review": 0, "ready": 0}
+
+
+def _waiting_in_poster(cid):
+    """Videos dropped in Posting that aren't scheduled yet."""
+    try:
+        inbox = campaigns.folders(cid)[0]
+        return sum(1 for f in os.listdir(inbox) if f.lower().endswith((".mp4", ".mov", ".m4v")) and not f.startswith("."))
+    except OSError:
+        return 0
 
 
 def ready_files(cid):

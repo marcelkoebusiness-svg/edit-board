@@ -248,6 +248,22 @@ app.get("/api/poster/ready", posterAuth, needR2, async (req, res) => {
   }
   res.json({ videos: out });
 });
+// how many videos each campaign still has coming (for the Poster's calendar: when to film again)
+app.get("/api/poster/pipeline", posterAuth, async (req, res) => {
+  const p = await db();
+  const camps = Object.fromEntries((await p.query("SELECT id, data FROM docs WHERE coll = 'campaigns' AND deleted = FALSE")).rows.map(r => [r.id, JSON.parse(r.data).name]));
+  const out = {};
+  for (const r of (await p.query("SELECT data FROM docs WHERE coll = 'videos' AND deleted = FALSE")).rows) {
+    const v = JSON.parse(r.data);
+    if (v.archived || v.kind === "demo" || v.posterTaken) continue;
+    const stage = ["todo", "editing", "revision"].includes(v.status) ? "editing" : ["review", "coach"].includes(v.status) ? "review" : v.status === "done" ? "ready" : "";
+    if (!stage) continue;
+    const name = camps[v.campaign] || v.campaign;
+    out[name] ??= { editing: 0, review: 0, ready: 0 };
+    out[name][stage]++;
+  }
+  res.json({ campaigns: out });
+});
 app.post("/api/poster/taken", posterAuth, async (req, res) => {
   const p = await db();
   for (const id of (req.body && req.body.ids) || []) {
