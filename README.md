@@ -15,3 +15,14 @@ Runs on Railway (Node + Postgres) with videos stored in Cloudflare R2.
 | `R2_SECRET_ACCESS_KEY` | R2 API token: Secret Access Key |
 | `R2_BUCKET` | `edit-board-videos` |
 | `POSTER_TOKEN` | Any long random text; the same text goes into the Poster on the Mac |
+
+# Poster (folder `poster/`)
+
+The posting app, online. Railway service with **Root Directory** `/poster`, a **Volume** mounted at `/data`, and these variables:
+
+| Name | What |
+|---|---|
+| `POSTER_PASSWORD` | the password to log in to the Poster |
+| `ZERNIO_API_KEY` | (optional) your Zernio key; or it comes from the Mac backup |
+| `POSTER_TOKEN` | the same text as on the Edit board service |
+| `EDITBOARD_URL` | `https://edit-board-production.up.railway.app` |

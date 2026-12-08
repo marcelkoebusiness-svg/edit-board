@@ -1,0 +1,45 @@
+// One top bar for every Poster page: logo, the same menu, and each page's own buttons on the right.
+// The page's campaign tabs (Posting, Stories) stay underneath as a second row.
+(function () {
+  var EB = "https://edit-board-production.up.railway.app";
+  var LINKS = [["Home", "/"], ["Posting", "/post"], ["Calendar", "/calendar"], ["Stories", "/stories"], ["Variations", "/variations"], ["Edit board", EB]];
+  var p = location.pathname.replace(/\/+$/, "") || "/";
+  var here = p === "/" ? "/" : "/" + p.split("/")[1];
+  var head = document.body.querySelector("header");
+  if (!head || head.querySelector(".mainbar")) return;
+  var inner = head.firstElementChild && /top-in|ptop-in/.test(head.firstElementChild.className) ? head.firstElementChild : head;
+
+  var bar = document.createElement("div");
+  bar.className = "mainbar";
+  var brand = document.createElement("a");
+  brand.className = "brand"; brand.href = "/"; brand.innerHTML = '<i aria-hidden="true"></i>Poster';
+  var nav = document.createElement("nav");
+  nav.className = "mainnav"; nav.setAttribute("aria-label", "Pages");
+  LINKS.forEach(function (l) {
+    var a = document.createElement("a");
+    a.href = l[1]; a.textContent = l[0];
+    if (l[1] === here) a.setAttribute("aria-current", "page");
+    nav.appendChild(a);
+  });
+  var right = document.createElement("div");
+  right.className = "mainright";
+  bar.appendChild(brand); bar.appendChild(nav); bar.appendChild(right);
+
+  // move the page's own buttons (Zernio status, day/night, refresh, settings) to the right corner
+  Array.prototype.slice.call(inner.children).forEach(function (el) {
+    if (el.matches(".mark, .pmark, .logo")) { el.remove(); return; }
+    if (el.matches("#tabs, #ptabs, nav.tabs, nav.ptabs")) return;
+    if (el.tagName === "SPAN" && !el.textContent.trim() && !el.children.length) { el.remove(); return; }
+    right.appendChild(el);
+  });
+  // online (not on the Mac): a Log out button, and no "open folder" buttons
+  if (!/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) {
+    document.documentElement.classList.add("online");
+    var lo = document.createElement("button");
+    lo.type = "button"; lo.className = "logoutbtn"; lo.textContent = "Log out";
+    lo.onclick = function () { fetch("/logout", {method: "POST"}).then(function () { location.href = "/login"; }); };
+    right.appendChild(lo);
+  }
+  head.insertBefore(bar, head.firstChild);
+  head.classList.add("has-mainbar");
+})();

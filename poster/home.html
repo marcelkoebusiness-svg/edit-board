@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poster</title>
+<script>
+// old links like "/#manus" belong to the posting page
+if (location.hash.length > 1) location.replace("/post" + location.hash);
+// night look (A) or day look (B): your choice, else by the clock (19:00–07:00 = night)
+try { var t = localStorage.getItem("poster.theme"); if (!t) { var h = new Date().getHours(); t = (h >= 19 || h < 7) ? "dark" : "light"; } document.documentElement.dataset.theme = t; } catch (e) { document.documentElement.dataset.theme = "light"; }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Night = A "Mission control": deep navy, glowing cyan/green, glass panels, faint grid.
+   Day   = B "Chrome lab": silver, black type, electric-lime accent, crisp white cards, dot grid. */
+:root{
+  --font:Sora,system-ui,sans-serif;
+  --bg:linear-gradient(180deg,#f4f6f9,#e6eaf0); --grid:radial-gradient(rgba(11,13,16,.07) 1px,transparent 1.5px); --gridsize:22px 22px;
+  --ink:#0b0d10; --mid:#5f6875; --faint:#8a93a0; --line:rgba(11,13,16,.08);
+  --card:linear-gradient(180deg,#ffffff,#f3f5f8); --cardline:rgba(11,13,16,.08); --cardshadow:0 1px 0 #fff inset,0 18px 40px -24px rgba(20,30,50,.35);
+  --acc:#0b0d10; --accink:#c8ff2e; --hot:#c8ff2e; --hotink:#0b0d10; --track:rgba(11,13,16,.08); --fill:#0b0d10;
+  --good:#4f8a00; --warn:#b26b00; --bad:#d92d3f; --ringA:#0b0d10; --ringB:#7cc400; --glow:none;
+  --soft:#eef1f5; --chip:#0b0d10; --chipink:#c8ff2e;
+}
+:root[data-theme=dark]{
+  --font:'Space Grotesk',system-ui,sans-serif;
+  --bg:radial-gradient(1200px 600px at 80% -10%,#12305a 0%,rgba(18,48,90,0) 60%),radial-gradient(900px 500px at 0% 110%,#0d3b3a 0%,rgba(13,59,58,0) 60%),#060a12;
+  --grid:linear-gradient(rgba(120,200,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(120,200,255,.05) 1px,transparent 1px); --gridsize:48px 48px;
+  --ink:#e8f1ff; --mid:#8aa3c2; --faint:#5d7391; --line:rgba(120,200,255,.14);
+  --card:rgba(14,26,46,.72); --cardline:rgba(120,200,255,.16); --cardshadow:none;
+  --acc:linear-gradient(135deg,#4de8ff,#2f7bff); --accink:#041018; --hot:rgba(255,170,60,.12); --hotink:#ffb44d; --track:rgba(120,200,255,.12); --fill:linear-gradient(90deg,#3dffa8,#4de8ff);
+  --good:#3dffa8; --warn:#ffb44d; --bad:#ff5d73; --ringA:#3dffa8; --ringB:#4de8ff; --glow:drop-shadow(0 0 10px rgba(77,232,255,.7));
+  --soft:rgba(77,232,255,.07); --chip:rgba(77,232,255,.12); --chipink:#e8f1ff;
+}
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{margin:0;min-height:100vh;background:var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.45 var(--font);overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;background-image:var(--grid);background-size:var(--gridsize);pointer-events:none}
+a{color:inherit;text-decoration:none}
+header{position:relative;display:flex;align-items:center;gap:22px;padding:18px max(3vw,16px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.logo i{width:26px;height:26px;border-radius:8px;background:var(--ink);box-shadow:inset 0 0 0 5px var(--ink),inset 0 0 0 9px #c8ff2e}
+:root[data-theme=dark] .logo i{background:linear-gradient(135deg,#4de8ff,#2f7bff);box-shadow:0 0 18px rgba(77,232,255,.6)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{padding:8px 14px;border-radius:10px;color:var(--mid);font-weight:500}
+nav a:hover{color:var(--ink);background:var(--soft)}
+nav a[aria-current]{background:var(--chip);color:var(--chipink)}
+:root[data-theme=dark] nav a[aria-current]{box-shadow:inset 0 0 0 1px rgba(77,232,255,.35)}
+.right{margin-left:auto;display:flex;align-items:center;gap:14px}
+.st{display:flex;align-items:center;gap:8px;color:var(--mid);font:500 13px 'JetBrains Mono',monospace}
+.st i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.st.ok i{background:var(--good);box-shadow:0 0 10px var(--good)}.st.bad i{background:var(--bad)}
+.tbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.tbtn .sun{display:none}:root[data-theme=dark] .tbtn .sun{display:block}:root[data-theme=dark] .tbtn .moon{display:none}
+main{position:relative;max-width:1400px;margin:0 auto;padding:34px max(3vw,16px) 50px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="/look.css">
+</head>
+<body>
+<header class="top"><div class="top-in">
+    <span class="st" id="zst"><i></i><span>Checking Zernio…</span></span>
+    <button type="button" class="tbtn" id="themeBtn" aria-label="Switch day or night look" title="Day or night look">
+      <svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+</div></header>
+
+<main>
+  <style>
+  .hello{grid-column:1/-1;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;animation:up .6s ease both}
+  .hello small{color:var(--mid);font-size:15px}
+  .hello h1{margin:6px 0 0;font-size:clamp(34px,4.4vw,52px);line-height:1.05;letter-spacing:-.02em;font-weight:600}
+  .acts{display:flex;gap:12px;flex-wrap:wrap}
+  .go{padding:14px 22px;border-radius:14px;background:var(--acc);color:var(--accink);font-weight:700;min-height:48px;display:inline-flex;align-items:center;box-shadow:0 10px 26px -10px rgba(0,0,0,.5)}
+  :root[data-theme=dark] .go{box-shadow:0 8px 30px rgba(47,123,255,.45)}
+  .ghost{padding:14px 22px;border-radius:14px;border:1px solid var(--line);font-weight:600;min-height:48px;display:inline-flex;align-items:center}
+  :root[data-theme=dark] .ghost{border-color:rgba(120,200,255,.35)}
+  .card{border-radius:22px;padding:26px;background:var(--card);border:1px solid var(--cardline);box-shadow:var(--cardshadow);backdrop-filter:blur(8px);animation:up .7s ease both}
+  .today{display:flex;gap:34px;align-items:center;flex-wrap:wrap}
+  .today svg.ring{flex:none}
+  .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .big{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .sm{color:var(--mid);font-size:14px}
+  .eb{display:flex;flex-direction:column;gap:16px;animation-delay:.08s}
+  .eb .row{display:flex;justify-content:space-between;align-items:center}
+  .eb .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .eb .tiles a{border-radius:16px;padding:16px;background:var(--soft);display:flex;flex-direction:column;gap:4px;font-weight:600}
+  .eb .tiles a:first-child{background:var(--hot);color:var(--hotink)}
+  :root[data-theme=dark] .eb .tiles a:first-child{box-shadow:inset 0 0 0 1px rgba(255,170,60,.4)}
+  .eb .tiles a span{font-weight:400;font-size:14px;color:var(--mid)}
+  .camps{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+  .camp{border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:10px;animation-delay:.14s}
+  .camp:hover{transform:translateY(-2px);transition:transform .2s}
+  .camp .top{display:flex;justify-content:space-between;gap:8px}
+  .camp .n{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}.camp .n span{color:var(--mid);font-size:18px}
+  .bar{height:6px;border-radius:9px;background:var(--track);overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:var(--fill);transition:width 1s ease}
+  .foot{grid-column:1/-1;color:var(--faint);font-size:13px}
+  @keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  </style>
+  <section class="hello">
+    <div><small id="date"></small><h1 id="hi">Welcome, Marcel</h1></div>
+    <div class="acts"><a class="go" href="/post#airlearn">Schedule today's posts</a><a class="ghost" href="https://edit-board-production.up.railway.app">+ New editing ticket</a></div>
+  </section>
+
+  <section class="card today" aria-label="Today">
+    <svg class="ring" width="220" height="220" viewBox="0 0 230 230" role="img" aria-labelledby="ringT">
+      <title id="ringT">Posts scheduled today</title>
+      <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" style="stop-color:var(--ringA)"/><stop offset="1" style="stop-color:var(--ringB)"/></linearGradient></defs>
+      <circle cx="115" cy="115" r="96" fill="none" style="stroke:var(--track)" stroke-width="16"/>
+      <circle id="arc" cx="115" cy="115" r="96" fill="none" stroke="url(#g)" stroke-width="16" stroke-linecap="round" stroke-dasharray="603" stroke-dashoffset="603" transform="rotate(-90 115 115)" style="filter:var(--glow);transition:stroke-dashoffset 1.2s ease"/>
+      <text id="ringN" x="115" y="112" text-anchor="middle" font-size="54" font-weight="600" style="fill:var(--ink);font-family:var(--font)">–</text>
+      <text id="ringL" x="115" y="140" text-anchor="middle" font-size="15" style="fill:var(--mid);font-family:var(--font)">posts today</text>
+    </svg>
+    <div style="display:flex;flex-direction:column;gap:14px;flex:1 1 280px">
+      <b style="font-size:20px">Today</b>
+      <div class="three">
+        <div><div class="big" id="next">–</div><div class="sm" id="nextL">Next post</div></div>
+        <div><div class="big" id="left">–</div><div class="sm">Still to schedule</div></div>
+        <div><div class="big" id="views" style="color:var(--good)">–</div><div class="sm" id="viewsL">Views this week</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card eb" aria-label="Edit board">
+    <div class="row"><b style="font-size:20px">Edit board</b><a href="https://edit-board-production.up.railway.app" style="color:var(--good);font-weight:600">Open →</a></div>
+    <div class="tiles">
+      <a href="https://edit-board-production.up.railway.app">Your turn<span>Review what your editor sent</span></a>
+      <a href="https://edit-board-production.up.railway.app">New ticket<span>Send footage to edit</span></a>
+    </div>
+    <span class="sm" style="font-family:'JetBrains Mono',monospace;font-size:12px">edit-board-production.up.railway.app</span>
+  </section>
+
+  <section class="camps" id="camps" aria-label="Campaigns"></section>
+  <p class="foot" id="foot"></p>
+</main>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
+
+$("#themeBtn").onclick = () => {
+  const r = document.documentElement, t = r.dataset.theme === "dark" ? "light" : "dark";
+  r.dataset.theme = t; try { localStorage.setItem("poster.theme", t); } catch (e) {}
+};
+function greet() {
+  const d = new Date(), h = d.getHours();
+  $("#hi").textContent = (h < 6 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + ", Marcel";
+  $("#date").textContent = d.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long"}) + " · " + d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
+}
+function draw(D) {
+  const done = D.campaigns.reduce((a, c) => a + c.done, 0), goal = D.campaigns.reduce((a, c) => a + c.target, 0);
+  $("#ringN").textContent = done;
+  $("#ringL").textContent = `of ${goal} posts today`;
+  $("#arc").style.strokeDashoffset = String(603 * (1 - Math.min(1, goal ? done / goal : 0)));
+  $("#left").textContent = D.campaigns.reduce((a, c) => a + Math.max(0, c.target - c.done), 0);
+  if (D.next) { $("#next").textContent = D.next.time; $("#nextL").textContent = `Next post · ${D.next.campaign}`; }
+  else { $("#next").textContent = "–"; $("#nextL").textContent = "Nothing scheduled ahead"; }
+  if (D.views != null) {
+    $("#views").textContent = fmt(D.views);
+    const ch = D.views_prev ? Math.round((D.views - D.views_prev) / D.views_prev * 100) : null;
+    $("#viewsL").textContent = "Views this week" + (ch == null ? "" : ch >= 0 ? ` ▲ ${ch}%` : ` ▼ ${-ch}%`);
+  } else { $("#views").textContent = D.views_loading ? "…" : "–"; $("#viewsL").textContent = D.views_loading ? "Views loading" : "Views this week"; }
+  const z = $("#zst"); z.className = "st " + (D.zernio ? "ok" : "bad"); z.querySelector("span").textContent = D.zernio ? "Zernio online" : "Zernio not connected";
+  $("#camps").innerHTML = D.campaigns.map(c => {
+    const pct = c.target ? Math.min(100, Math.round(c.done / c.target * 100)) : 0, togo = Math.max(0, c.target - c.done);
+    const [col, txt] = togo === 0 ? ["var(--good)", "on track"] : c.done === 0 ? ["var(--bad)", "nothing yet"] : ["var(--warn)", `${togo} to go`];
+    return `<a class="card camp" href="/post#${encodeURIComponent(c.id)}" aria-label="Open ${esc(c.name)}">
+      <div class="top"><b>${esc(c.name)}</b><span style="color:${col};font-size:14px">● ${txt}</span></div>
+      <div class="n">${c.done}<span> / ${c.target}</span></div>
+      <div class="bar"><i style="width:${pct}%;${togo && !c.done ? "background:var(--bad)" : ""}"></i></div>
+      <span class="sm">${togo ? "Tap to drop videos and schedule" : "All posts for today are scheduled"}</span></a>`;
+  }).join("");
+  const bad = D.campaigns.filter(c => c.done < c.target).map(c => c.name);
+  $("#foot").textContent = bad.length ? `Still to fill today: ${bad.join(", ")}.` : "Everything for today is scheduled.";
+}
+async function load() {
+  greet();
+  try { const r = await fetch("/api/home"); const D = await r.json(); if (D.error) throw new Error(D.error); draw(D);
+        if (D.views_loading) setTimeout(load, 8000); }
+  catch (e) { $("#foot").textContent = "Couldn't read the schedule. Is the Poster window still open?"; }
+}
+load();
+setInterval(greet, 30000);
+addEventListener("focus", load);
+}
+</script>
+<script src="/nav.js"></script>
+</body>
+</html>

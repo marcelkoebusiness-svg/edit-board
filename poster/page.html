@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem("poster.theme");if(!t){var h=new Date().getHours();t=(h>=19||h<7)?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="light"}</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airlearn Poster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #ffffff;
+  --surface: #f4f4f4;
+  --raised: #ffffff;
+  --ink: #000000;
+  --mid: #6b6b6b;
+  --faint: #a3a3a3;
+  --line: #e4e4e4;
+  --go: #0f8a4a;
+  --go-ink: #ffffff;
+  --stop: #c8341f;
+  --stop-soft: #fbeeeb;
+  --shade: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06);
+}
+:root[data-theme="dark"] {
+    --bg: #000000;
+    --surface: #141414;
+    --raised: #1b1b1b;
+    --ink: #ffffff;
+    --mid: #9d9d9d;
+    --faint: #5f5f5f;
+    --line: #2a2a2a;
+    --go: #1fae63;
+    --go-ink: #000000;
+    --stop: #ff6b55;
+    --stop-soft: #2a1512;
+    --shade: 0 1px 2px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.4);
+}
+.themebtn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.themebtn:hover { border-color: var(--mid); }
+:root[data-theme="dark"] .themebtn .moon, :root:not([data-theme="dark"]) .themebtn .sun { display: none; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 15px/1.45 "Geist", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+       -webkit-font-smoothing: antialiased; padding-bottom: 104px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- top bar ---------- */
+.top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent);
+       backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1480px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.mark { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; letter-spacing: -.01em; margin-right: auto; }
+.mark i { width: 22px; height: 22px; border-radius: 6px; background: var(--ink); display: grid; place-items: center; }
+.mark i::after { content: ""; width: 0; height: 0; border-left: 8px solid var(--bg); border-top: 5px solid transparent;
+                 border-bottom: 5px solid transparent; margin-left: 2px; }
+.mark { margin-right: 0; }
+.mark em { font-style: normal; }
+.tabs { display: flex; gap: 2px; margin-right: auto; flex-wrap: wrap; }
+.tabs button { border: 0; background: none; padding: 7px 12px; border-radius: 9px; color: var(--mid); font-weight: 500; }
+.tabs button:hover { color: var(--ink); background: var(--surface); }
+.tabs button[aria-current="true"] { color: var(--ink); background: var(--surface); }
+.tabs .add { color: var(--faint); font-weight: 400; }
+.tabs .tablink { padding: 7px 12px; border-radius: 9px; color: var(--mid); font-weight: 500; text-decoration: none; margin-left: 8px;
+                 border-left: 1px solid var(--line); border-radius: 0 9px 9px 0; }
+.tabs .tablink:hover { color: var(--ink); background: var(--surface); }
+.tabs .tablink2 { margin-left: 0; border-left: 0; border-radius: 9px; }
+.seg { display: inline-flex; background: var(--surface); border-radius: 10px; padding: 3px; }
+.seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; color: var(--mid); }
+.seg { border: 1px solid var(--line); }
+.seg button { font-weight: 500; }
+.seg button:hover:not([aria-pressed="true"]) { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--go); color: var(--go-ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.fullnote { background: #fff4d6; color: #7a5200; border-radius: 9px; padding: 6px 10px; font-size: 13px; font-weight: 500; }
+:root[data-theme="dark"] .fullnote { background: #3a2e10; color: #f3d48a; }
+.field { display: flex; align-items: center; gap: 8px; color: var(--mid); font-size: 14px; }
+.field input { background: var(--surface); border: 1px solid transparent; border-radius: 9px; padding: 6px 9px; color: var(--ink); }
+.field input:hover { border-color: var(--line); }
+.conn { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--mid); background: none; border: 0; padding: 6px 4px; }
+.conn b { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.conn.ok b { background: var(--go); box-shadow: 0 0 0 3px color-mix(in srgb, var(--go) 22%, transparent); }
+.conn.bad b { background: var(--stop); }
+.icon-btn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised);
+            display: grid; place-items: center; }
+.icon-btn:hover { border-color: var(--faint); }
+.icon-btn.spin svg { animation: spin .6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.renamer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.renamer input { font: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 6px 9px; color: var(--ink); min-width: 220px; }
+.renamer .ext { color: var(--mid); }
+.renamer .primary { padding: 7px 14px; }
+.rnote { margin: 4px 0 0; color: var(--mid); font-size: 13px; }
+
+.field select { background: var(--surface); border: 1px solid transparent; border-radius: 9px; padding: 6px 9px; color: var(--ink); }
+.field select:hover { border-color: var(--line); }
+.link { border: 0; background: none; padding: 0 0 0 6px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-size: inherit; }
+.capbox { border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin: -12px 0 30px; background: var(--raised); }
+.caphead { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+.caphead h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.caphead p { margin: 2px 0 0; color: var(--mid); font-size: 14px; }
+.capacts { display: flex; gap: 10px; align-items: center; flex: none; }
+.saved { color: var(--mid); font-size: 13px; }
+#capText { width: 100%; background: var(--surface); border: 1px solid transparent; border-radius: 12px; padding: 12px 14px;
+           color: var(--ink); font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; }
+#capText:focus { border-color: var(--line); outline: none; }
+.dndhint { margin-top: 6px !important; }
+.card[draggable="true"] { cursor: grab; }
+.card.dragging { opacity: .35; }
+.card.dropover { outline: 2px solid var(--go); outline-offset: 2px; }
+.dayhead { display: flex; align-items: baseline; gap: 10px; margin: 26px 0 12px; }
+.dayhead h4 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.dayhead span { color: var(--mid); font-size: 14px; }
+.when-in { max-width: 1480px; margin: 0 auto; padding: 18px 28px 0; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.summary { padding-top: 22px !important; }
+main { max-width: 1480px; margin: 0 auto; padding: 0 28px; }
+
+/* ---------- summary ---------- */
+.summary { display: grid; grid-template-columns: auto 1fr; gap: 40px; align-items: end; padding: 36px 0 28px; }
+.hero { font-size: 64px; line-height: .9; font-weight: 600; letter-spacing: -.04em; }
+.hero .of { color: var(--faint); }
+.hero small { display: block; font-size: 17px; letter-spacing: 0; font-weight: 500; margin-top: 12px; color: var(--mid); }
+.counts { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+button.count { font: inherit; color: inherit; cursor: pointer; }
+.count { border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; min-width: 170px; background: var(--raised); text-align: left; }
+.count strong { display: block; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+.count span { color: var(--mid); font-size: 13px; }
+.count.alert { border-color: var(--stop); background: var(--stop-soft); }
+.count.alert strong { color: var(--stop); }
+a.count { color: inherit; text-decoration: none; }
+a.count:hover { border-color: var(--faint); }
+
+.banner { border-radius: 14px; padding: 14px 18px; margin: 0 0 18px; display: flex; gap: 14px; align-items: flex-start;
+          background: var(--surface); }
+.banner.stop { background: var(--stop-soft); }
+.banner.stop .dot { background: var(--stop); }
+.banner .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mid); flex: none; margin-top: 7px; }
+.banner p { margin: 0; }
+.banner button { margin-left: auto; flex: none; }
+
+/* ---------- drop zone ---------- */
+.drop { border: 1.5px dashed var(--line); border-radius: 16px; padding: 18px 22px; display: flex; align-items: center; gap: 16px;
+        color: var(--mid); margin-bottom: 30px; }
+.drop svg { flex: none; }
+.drop b { color: var(--ink); font-weight: 500; }
+.drop .ghost { margin-left: auto; }
+.ghost { border: 1px solid var(--line); background: var(--raised); border-radius: 10px; padding: 8px 14px; color: var(--ink); }
+.ghost:hover { border-color: var(--faint); }
+.cover { position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, var(--bg) 82%, transparent); display: none;
+         place-items: center; backdrop-filter: blur(6px); }
+.cover.on { display: grid; }
+.cover div { border: 2px dashed var(--ink); border-radius: 24px; padding: 60px 90px; font-size: 22px; font-weight: 600; background: var(--raised); }
+
+/* ---------- schedule ---------- */
+.board { overflow-x: auto; padding-bottom: 8px; }
+.grid { display: grid; gap: 14px 14px; min-width: 980px; }
+.colhead { padding: 0 2px 4px; }
+.colhead h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.colhead p { margin: 2px 0 0; color: var(--mid); font-size: 13px; }
+.colhead .plat { margin-top: 8px; }
+.rail { font-size: 22px; font-weight: 600; letter-spacing: -.02em; padding-top: 4px; position: sticky; left: 0; }
+.rail span { display: block; font-size: 12px; color: var(--faint); font-weight: 400; letter-spacing: 0; }
+.slot-empty { border: 1px dashed var(--line); border-radius: 14px; min-height: 120px; display: grid; place-items: center;
+              color: var(--faint); font-size: 13px; text-align: center; padding: 10px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.code .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card { background: var(--raised); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; position: relative;
+        display: flex; flex-direction: column; }
+.card:hover { box-shadow: var(--shade); }
+.thumb { aspect-ratio: 4 / 5; background: var(--surface); position: relative; border: 0; padding: 0; width: 100%; display: block; overflow: hidden; }
+.thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb .play { position: absolute; inset: auto auto 10px 10px; width: 34px; height: 34px; border-radius: 50%;
+               background: rgba(0,0,0,.62); display: grid; place-items: center; }
+.thumb .play::after { content: ""; border-left: 10px solid #fff; border-top: 6px solid transparent; border-bottom: 6px solid transparent; margin-left: 3px; }
+.card.sched { border-style: dashed; }
+.card.sched .schedtag { color: var(--mid); font-style: normal; }
+.card.moved { border-color: var(--go); border-style: solid; }
+.card.moved .schedtag { color: var(--go-text, var(--go)); }
+.tag { position: absolute; top: 10px; left: 10px; background: #fff; color: #000; font-size: 12px; font-weight: 600;
+       padding: 3px 8px; border-radius: 999px; }
+.skip { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0;
+        background: rgba(0,0,0,.62); color: #fff; display: grid; place-items: center; opacity: 0; transition: opacity .15s; }
+.card:hover .skip, .skip:focus-visible { opacity: 1; }
+.body { padding: 10px 12px 12px; }
+.code { font-weight: 600; font-size: 14px; display: flex; gap: 6px; align-items: baseline; }
+.code em { font-style: normal; font-weight: 400; color: var(--mid); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cap { margin: 4px 0 0; font-size: 13px; color: var(--mid); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.note { margin: 8px 0 0; font-size: 12px; color: var(--stop); }
+.note.fill { color: var(--ink); background: var(--surface); border-radius: 6px; padding: 3px 7px; display: inline-block; }
+.plat { display: flex; gap: 4px; }
+.plat i { font-style: normal; font-size: 11px; font-weight: 600; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--mid); }
+
+/* ---------- lists ---------- */
+section.more { margin-top: 48px; }
+section.more h2 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; margin: 0 0 4px; }
+section.more > p { margin: 0 0 16px; color: var(--mid); }
+.rows { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.row { display: grid; grid-template-columns: 52px 1fr auto; gap: 16px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.row .mini { width: 52px; height: 72px; border-radius: 8px; background: var(--surface); overflow: hidden; }
+.row .mini img { width: 100%; height: 100%; object-fit: cover; }
+.row b { font-weight: 600; }
+.row p { margin: 2px 0 0; color: var(--mid); font-size: 14px; }
+.row.stop p { color: var(--stop); }
+.row .acts { display: flex; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+.chip span { color: var(--mid); }
+.notes { margin: 0; padding-left: 18px; color: var(--mid); }
+.notes li { margin: 4px 0; }
+
+/* ---------- empty ---------- */
+.empty { text-align: center; padding: 80px 20px; border: 1.5px dashed var(--line); border-radius: 20px; }
+.empty h2 { margin: 16px 0 6px; font-size: 22px; letter-spacing: -.02em; }
+.empty p { margin: 0 auto 18px; color: var(--mid); max-width: 46ch; }
+
+/* ---------- bottom bar ---------- */
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--raised); border-top: 1px solid var(--line); }
+.bar-in { max-width: 1480px; margin: 0 auto; padding: 16px 28px; display: flex; align-items: center; gap: 24px; }
+.bar-text { flex: 1; min-width: 0; }
+.bar-text strong { display: block; font-weight: 600; }
+.bar-text span { color: var(--mid); font-size: 14px; }
+.progress { height: 6px; border-radius: 99px; background: var(--surface); margin-top: 8px; overflow: hidden; display: none; }
+.progress i { display: block; height: 100%; width: 0; background: var(--go); transition: width .3s; }
+.go { background: var(--go); color: var(--go-ink); border: 0; border-radius: 14px; padding: 16px 30px; font-size: 17px; font-weight: 600;
+      min-width: 240px; }
+.go:hover:not(:disabled) { filter: brightness(1.08); }
+.go:disabled { opacity: .4; cursor: default; }
+.go.done { background: var(--ink); color: var(--bg); opacity: 1; }
+
+/* ---------- dialogs ---------- */
+dialog { border: 0; border-radius: 20px; padding: 0; background: var(--raised); color: var(--ink); box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+dialog::backdrop { background: rgba(0,0,0,.55); }
+.player { width: min(860px, 94vw); }
+.player-in { display: grid; grid-template-columns: minmax(0, 360px) 1fr; }
+.player video { width: 100%; max-height: 82vh; background: #000; display: block; aspect-ratio: 9/16; object-fit: contain; }
+.player .info { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.player h3 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+.player .meta { color: var(--mid); margin: 0; }
+.player .full { white-space: pre-wrap; background: var(--surface); border-radius: 12px; padding: 12px 14px; margin: 0; font-size: 14px; }
+.player .acts { margin-top: auto; display: flex; gap: 8px; }
+.x { position: absolute; top: 12px; right: 12px; }
+.settings { width: min(680px, 94vw); }
+.settings form { padding: 26px; display: grid; gap: 18px; }
+.settings h3 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+.settings label { display: grid; gap: 6px; font-size: 14px; color: var(--mid); }
+.settings input, .settings select { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; color: var(--ink); width: 100%; }
+.two { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 12px; }
+.settings .checkline { display: flex; gap: 10px; align-items: center; color: var(--ink); }
+.settings .checkline input { width: 18px; height: 18px; flex: none; accent-color: var(--ink); }
+.two2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.settings textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--ink);
+                     width: 100%; font: inherit; font-size: 14px; resize: vertical; min-height: 160px; }
+#sForm[data-kind="scripts"] .capsonly, #sForm[data-kind="captions"] .scriptsonly { display: none; }
+.newc { width: min(440px, 94vw); }
+.newc form { padding: 26px; display: grid; gap: 16px; }
+.newc h3 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+.newc label { display: grid; gap: 6px; font-size: 14px; color: var(--mid); }
+.newc input { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; color: var(--ink); width: 100%; }
+.newc .foot { display: flex; justify-content: flex-end; gap: 8px; }
+.map { display: grid; grid-template-columns: 1.4fr .8fr 1fr 70px; gap: 8px; align-items: center; }
+.map input[type=checkbox] { width: 18px; height: 18px; justify-self: center; accent-color: var(--ink); }
+.map div { font-size: 13px; color: var(--mid); }
+.settings .foot { display: flex; justify-content: flex-end; gap: 8px; }
+.primary { background: var(--ink); color: var(--bg); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 600; }
+.hint { font-size: 13px; color: var(--faint); margin: -10px 0 0; }
+
+.toast { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+         padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 60; display: none; }
+
+@media (max-width: 760px) {
+  .top-in, main, .bar-in, .when-in { padding-left: 16px; padding-right: 16px; }
+  .summary { grid-template-columns: 1fr; gap: 18px; }
+  .counts { justify-content: flex-start; }
+  .hero { font-size: 48px; }
+  .go { min-width: 0; padding: 14px 18px; }
+  .player-in { grid-template-columns: 1fr; }
+  .two { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.ready{display:flex;align-items:center;gap:18px;justify-content:space-between;border:1px solid var(--go);background:var(--go-soft, var(--surface));border-radius:16px;padding:16px 20px;margin:0 0 16px}
+.ready p{margin:4px 0 0;color:var(--mid);font-size:14px;overflow-wrap:anywhere}
+.danger{color:#d92d20!important;border-color:rgba(217,45,32,.35)!important}
+.danger-fill{background:#d92d20!important;color:#fff!important}
+.dangerzone{display:flex;gap:14px;align-items:center;justify-content:space-between;border:1px solid rgba(217,45,32,.3);border-radius:12px;padding:12px 14px;margin-top:6px}
+.dangerzone p{color:var(--mid,#888)}
+.dlist{display:grid;gap:8px;margin:12px 0;max-height:50vh;overflow:auto}
+.dacc{display:flex;gap:10px;align-items:center;border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;cursor:pointer}
+.disc .dacc{display:flex!important;flex-direction:row!important;grid-template-columns:none!important}
+.dacc input{width:18px!important;height:18px;flex:none;margin:0}.dacc em{display:block;font-style:normal;font-size:12px;opacity:.7}
+.disc{max-width:520px}.disc .foot{flex-wrap:wrap}
+.tablink.eb{font-weight:600}
+</style>
+<link rel="stylesheet" href="/look.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <a class="mark" href="/" title="Home" style="color:inherit;text-decoration:none"><i aria-hidden="true"></i><em>Poster</em></a>
+    <nav class="tabs" id="tabs" aria-label="Campaigns"></nav>
+    <button type="button" class="conn" id="conn" title="Zernio connection"><b></b><span>Checking Zernio…</span></button>
+    <button type="button" class="themebtn" id="themeBtn" aria-label="Switch light or dark" title="Switch light or dark" onclick="(function(){var r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('poster.theme',t)}catch(e){}})()">
+      <svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+    <button type="button" class="icon-btn" id="refresh" aria-label="Refresh" title="Refresh: read the folder again">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+    </button>
+    <button type="button" class="icon-btn" id="openSettings" aria-label="Settings" title="Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="when">
+  <div class="when-in">
+    <div class="seg" role="group" aria-label="Day">
+      <button type="button" id="dNow">Now</button>
+      <button type="button" id="dToday">Today</button>
+      <button type="button" id="dTomorrow">Tomorrow</button>
+    </div>
+    <label class="field">Date <input type="date" id="date"></label>
+    <span class="fullnote" id="fullNote" hidden></span>
+    <label class="field">First post <input type="time" id="time" step="300"> <span id="tzLabel"></span></label>
+    <label class="field" id="ppdWrap" hidden>Posts a day <select id="ppd"></select></label>
+  </div>
+</div>
+<main id="main"></main>
+
+<div class="bar">
+  <div class="bar-in">
+    <div class="bar-text">
+      <strong id="barTitle">Loading…</strong>
+      <span id="barSub"></span>
+      <div class="progress" id="progress"><i></i></div>
+    </div>
+    <button type="button" class="go" id="go" disabled>Schedule posts</button>
+  </div>
+</div>
+
+<div class="cover" id="cover"><div>Drop videos and the scripts doc</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<dialog class="player" id="player">
+  <div class="player-in">
+    <video id="pv" controls playsinline></video>
+    <div class="info">
+      <h3 id="pTitle"></h3>
+      <p class="meta" id="pMeta"></p>
+      <p class="full" id="pCap"></p>
+      <div class="plat" id="pPlat"></div>
+      <div class="acts">
+        <button type="button" class="ghost" id="pSkip">Skip this video</button>
+        <button type="button" class="primary" id="pClose">Close</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="settings" id="settings">
+  <form method="dialog" id="sForm">
+    <h3 id="sTitle">Settings</h3>
+    <div class="capsonly two2">
+      <label>Campaign name <input name="name" autocomplete="off"></label>
+      <label>Zernio group(s) <input name="zernio_groups" autocomplete="off" placeholder="e.g. Krea"></label>
+    </div>
+    <label class="capsonly">Posts a day <input type="number" name="posts_per_day" min="1" max="24"></label>
+    <label class="capsonly checkline"><input type="checkbox" name="split_platforms">
+      Two versions of every video: the one with captions goes to Instagram, the clean one to TikTok</label>
+    <div class="two">
+      <label>First post <input type="time" name="first_post_time" step="300"></label>
+      <label>Minutes between posts <input type="number" name="minutes_between_posts" min="1" max="600"></label>
+      <label>Time zone of the posting times
+        <select name="timezone">
+          <option value="Asia/Ho_Chi_Minh">Vietnam (Ho Chi Minh)</option>
+          <option value="Asia/Jakarta">Indonesia (Jakarta)</option>
+          <option value="Asia/Makassar">Bali (Makassar)</option>
+          <option value="Asia/Riyadh">Saudi Arabia (Riyadh)</option>
+          <option value="Europe/Amsterdam">Netherlands (Amsterdam)</option>
+        </select>
+      </label>
+    </div>
+    <label>Zernio API key
+      <input type="password" name="zernio_key" autocomplete="off" placeholder="Paste a new key to replace the current one">
+    </label>
+    <p class="hint" id="keyHint"></p>
+    <label class="capsonly">Captions
+      <textarea name="captions" rows="10" placeholder="First caption #hashtag&#10;&#10;Second caption #hashtag&#10;&#10;Third caption…"></textarea>
+    </label>
+    <p class="hint capsonly" id="capHint">Leave an empty line between captions. A caption can have several lines. They're used in this order and then start over.</p>
+    <label class="scriptsonly">Scripts Google Doc (link)
+      <input name="scripts_url" autocomplete="off" placeholder="https://docs.google.com/document/d/…">
+    </label>
+    <p class="hint scriptsonly">The app reads the scripts straight from this doc (it must be shared as "Anyone with the link can view"). Leave it empty to drop the scripts file yourself.</p>
+    <div class="scriptsonly">
+      <div class="map" style="margin-bottom:6px"><div>Account name in Airlearn's doc</div><div>Zernio group</div><div>Shown as</div><div>Overflow</div></div>
+      <div id="mapRows" style="display:grid;gap:8px"></div>
+    </div>
+    <div class="capsonly dangerzone">
+      <div><b>Done with this campaign?</b><p class="hint" style="margin:2px 0 0">Removes it from the app. Its folder goes to your Mac's Bin. Posts already scheduled in Zernio stay scheduled.</p></div>
+      <button type="button" class="ghost danger" id="sDelete">Delete campaign</button>
+    </div>
+    <div class="foot">
+      <button type="button" class="ghost" id="sCancel">Cancel</button>
+      <button type="button" class="primary" id="sSave">Save settings</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="newc disc" id="disc">
+  <form method="dialog">
+    <h3 id="dTitle">Stop paying for these accounts?</h3>
+    <p class="hint" id="dText" style="margin:0"></p>
+    <div id="dList" class="dlist"></div>
+    <div class="foot">
+      <button type="button" class="ghost" id="dKeep">Keep them</button>
+      <button type="button" class="ghost" id="dLater">Remind me tomorrow</button>
+      <button type="button" class="primary danger-fill" id="dGo">Disconnect</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="newc" id="newc">
+  <form method="dialog" id="nForm">
+    <h3>New campaign</h3>
+    <label>Name <input name="name" required autocomplete="off" placeholder="e.g. Moonshot"></label>
+    <label>Zernio group <input name="zernio_groups" autocomplete="off" placeholder="Same as the name if empty"></label>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" name="split_platforms" style="width:18px;height:18px">
+      Two versions per video: with captions to Instagram, clean to TikTok</label>
+    <p class="hint" style="margin:0">After this, add the captions in Settings.</p>
+    <div class="foot">
+      <button type="button" class="ghost" id="nCancel">Cancel</button>
+      <button type="button" class="primary" id="nSave">Add campaign</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const PLAT = {tiktok: "TikTok", instagram: "IG", youtube: "YouTube", facebook: "FB"};
+let lastFailed = [];
+let S = null, posting = false, pickedDate = null, pickedTime = null, current = null, nowMode = false;
+let CID = (() => { try { return location.hash.slice(1) || localStorage.getItem("poster.campaign") || "airlearn"; } catch (e) { return "airlearn"; } })();
+const isCap = () => S && S.kind === "captions";
+function switchTo(id) {
+  lastFailed = [];
+  if (posting) { toast("Wait until scheduling is finished."); return; }
+  CID = id; pickedDate = null; pickedTime = null; nowMode = false;
+  try { localStorage.setItem("poster.campaign", id); history.replaceState(null, "", "#" + id); } catch (e) {}
+  load();
+}
+const api = (path, body) => fetch(path, {method: "POST", body: JSON.stringify({...(body || {}), c: CID})});
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", 2600);
+}
+const enc = encodeURIComponent;
+const thumbUrl = (f, d) => `/thumb/${enc(f)}?c=${enc(CID)}${d ? `&p=${enc(d)}` : ""}`;
+const vidUrl = (f, d) => `/video/${enc(f)}?c=${enc(CID)}${d ? `&p=${enc(d)}` : ""}`;
+function thumbHTML(f, d) {
+  // Quick Look still image; falls back to a video frame if the Mac can't make one.
+  return `<img src="${thumbUrl(f, d)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('video'),{src:'${vidUrl(f, d)}#t=0.8',muted:true,preload:'metadata',playsInline:true}))">`;
+}
+function platHTML(list) {
+  return (list || []).map(p => `<i>${esc(PLAT[p] || p)}</i>`).join("");
+}
+function longDate(iso) {
+  const d = new Date(iso + "T12:00:00");
+  return d.toLocaleDateString(undefined, {weekday: "long", day: "numeric", month: "long"});
+}
+function shortDate(iso) {
+  return new Date(iso + "T12:00:00").toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"});
+}
+function addDays(iso, n) {
+  const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+async function load(refresh) {
+  const q = new URLSearchParams({c: CID});
+  if (refresh === true) q.set("refresh", "1");
+  if (pickedDate) q.set("date", pickedDate);
+  if (nowMode) { q.delete("date"); q.set("time", "now"); }
+  else if (pickedTime) q.set("time", pickedTime);
+  const r = await fetch("/api/state?" + q);
+  const fresh = await r.json();
+  if (document.activeElement && document.activeElement.id === "capText" && fresh.campaign === CID) { S = fresh; return; }
+  S = fresh;
+  if (S.error) { $("#main").innerHTML = `<div class="banner stop"><span class="dot"></span><p>${esc(S.error)}</p></div>`; return; }
+  pickedDate = S.asked_date || S.date; pickedTime = S.time;
+  if (S.campaign !== CID) CID = S.campaign;
+  render();
+}
+
+const title = p => p.title || `air${p.code}`;
+function cardHTML(p, showTime) {
+  const tag = showTime ? `<span class="tag num">${esc(p.when_label)}</span>` : (p.version > 1 ? `<span class="tag">Take ${p.version}</span>` : "");
+  if (p.scheduled) return `<article class="card sched${p.moved ? " moved" : ""}" ${showTime ? `draggable="true" data-file="${esc(p.order_id)}"` : ""}>
+    <button class="thumb" data-play="${esc(p.key)}" aria-label="Play ${esc(title(p))}">${thumbHTML(p.file, p.posted_dir)}${tag}<span class="play"></span></button>
+    <div class="body">
+      <div class="code"><span class="fname">${esc(title(p))}</span> <em class="schedtag">${p.moved ? "Gets a new time" : "Already scheduled"}</em></div>
+      <p class="cap">Caption was set when it was scheduled.</p>
+      ${p.notes.map(n => `<p class="note">${esc(n)}</p>`).join("")}
+    </div></article>`;
+  return `<article class="card" ${showTime ? `draggable="true" data-file="${esc(p.order_id || p.file)}"` : ""}>
+    <button class="thumb" data-play="${esc(p.key)}" aria-label="Play ${esc(title(p))}">${thumbHTML(p.file)}${tag}<span class="play"></span></button>
+    <button class="skip" data-skip="${esc(p.skip_key || p.key)}" aria-label="Skip ${esc(title(p))}" title="Skip this video">
+      <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l8 8M10 2 2 10"/></svg></button>
+    <div class="body">
+      <div class="code"><span class="fname">${esc(title(p))}</span> <em>${esc(p.caption_no ? `Caption ${p.caption_no}` : p.language)}</em></div>
+      <p class="cap">${esc(p.caption)}</p>
+      ${p.notes.map(n => `<p class="note${/^(Filler|IG:)/.test(n) ? " fill" : ""}">${esc(n)}</p>`).join("")}
+    </div></article>`;
+}
+function render() {
+  document.title = `${S.brand} Poster`;
+  $("#tabs").innerHTML = S.campaigns.map(c => `<button type="button" data-tab="${esc(c.id)}" aria-current="${c.id === S.campaign}">${esc(c.name)}</button>`).join("")
+    + `<button type="button" class="add" data-act="new" title="Add a campaign">+ New</button>`;
+  $("#date").value = S.date; $("#time").value = S.time;
+  $("#tzLabel").textContent = `${S.timezone.split("/").pop().replace(/_/g, " ")} time`;
+  $("#ppdWrap").hidden = !isCap();
+  if (isCap()) {
+    $("#ppd").innerHTML = Array.from({length: 10}, (_, i) => i + 1)
+      .map(n => `<option value="${n}" ${n === S.posts_per_day ? "selected" : ""}>${n}</option>`).join("");
+  }
+  $("#dNow").setAttribute("aria-pressed", nowMode);
+  const asked = S.asked_date || S.date;
+  $("#dToday").setAttribute("aria-pressed", !nowMode && asked === S.today);
+  $("#dTomorrow").setAttribute("aria-pressed", !nowMode && asked === addDays(S.today, 1));
+  const fn = $("#fullNote"), moved = asked !== S.date;
+  fn.hidden = !moved;
+  if (moved) {
+    const nice = iso => new Date(iso + "T12:00").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
+    const what = asked === S.today ? "Today" : nice(asked);
+    fn.textContent = `${what} is full (max ${S.slots_per_account} per account), so this batch goes on ${nice(S.date)}`;
+  }
+
+  const c = S.connection, cb = $("#conn");
+  cb.className = "conn " + (c.ok ? "ok" : (c.state === "error" ? "bad" : ""));
+  cb.querySelector("span").textContent = c.ok ? "Zernio connected" : (c.state === "nokey" ? "Test mode" : "Zernio problem");
+  cb.title = c.text;
+
+  const plan = S.plan, held = S.held.filter(h => !h.skipped), skipped = S.held.filter(h => h.skipped);
+  const errors = S.issues.filter(i => i.level === "error");
+  const others = S.issues.filter(i => i.level !== "error");
+  const times = plan.map(p => p.when).sort();
+  const hm = w => w.slice(11, 16);
+  const firstTime = times.length ? hm(times[0]) : null, lastTime = times.length ? hm(times.at(-1)) : null;
+  const tzName = S.timezone.split("/").pop().replace(/_/g, " ");
+  const nSched = plan.filter(p => p.scheduled).length, nNew = plan.length - nSched;
+  let h = "";
+
+  // summary
+  h += `<section class="summary">
+    <div class="hero num">${S.target ? `${plan.length}<span class="of"> of ${S.target}</span>` : `${nNew} new ${nNew === 1 ? "video" : "videos"}`}
+      <small>${isCap() && S.days && S.days.length > 1
+        ? `${shortDate(S.days[0])} to ${shortDate(S.days.at(-1))}, ${S.days.length} days at ${S.posts_per_day} a day`
+        : `${longDate(plan.length ? plan[0].when.slice(0, 10) : S.date)}${lastTime ? `, ${firstTime} to ${lastTime}` : ""} ${esc(tzName)} time`}</small></div>
+    <div class="counts">
+      <a class="count" href="#schedule"><strong class="num">${nNew}</strong><span>Ready to post${nSched ? ` (+ ${nSched} already scheduled)` : ""}</span></a>
+      ${S.target ? `<a class="count ${S.empty.length ? "alert" : ""}" href="#schedule"><strong class="num">${S.empty.length}</strong><span>Empty slots to fill</span></a>`
+        : `<button type="button" class="count ${S.captions_count ? "" : "alert"}" data-act="captions"><strong class="num">${S.captions_count}</strong><span>${S.captions_count === 1 ? "Caption for every video" : "Captions, picked at random"}</span></button>`}
+      <a class="count ${held.length ? "alert" : ""}" href="#held"><strong class="num">${held.length}</strong><span>Won't be posted</span></a>
+    </div></section>`;
+
+  // approved on the Edit board, waiting in Google Drive / Ready to post / <campaign>
+  const R = S.ready || {files: []};
+  if (R.files.length) h += `<section class="ready"><div><b>${R.files.length} approved ${R.files.length === 1 ? "video" : "videos"} from your editor</b>
+      <p>${R.files.slice(0, 6).map(esc).join(" · ")}${R.files.length > 6 ? ` · +${R.files.length - 6} more` : ""}</p></div>
+      <button type="button" class="primary" data-act="readyadd">Add to schedule</button></section>`;
+  if (!c.ok && c.state === "error") h += `<div class="banner stop"><span class="dot"></span><p><b>Zernio isn't connected.</b> ${esc(c.text)}</p><button class="ghost" data-act="settings">Open settings</button></div>`;
+  if (c.state === "nokey") h += `<div class="banner"><span class="dot"></span><p><b>Test mode.</b> Nothing is sent to Zernio until you add your key in Settings.</p><button class="ghost" data-act="settings">Add key</button></div>`;
+  if (lastFailed.length) h += `<div class="banner stop"><span class="dot"></span><p><b>${lastFailed.length} ${lastFailed.length === 1 ? "video" : "videos"} couldn't be scheduled.</b> They're still in the list below; press the green button to try again (they keep the same day).<br>${lastFailed.map(esc).join("<br>")}</p></div>`;
+  errors.forEach(e => h += `<div class="banner stop"><span class="dot"></span><p>${esc(e.text)}</p>${/captions/i.test(e.text) ? `<button class="ghost" data-act="captions">Type captions</button>` : ""}</div>`);
+
+  h += `<div class="drop">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+    <span>${isCap() && S.split ? `<b>Drag both versions of each ${esc(S.brand)} video onto this page.</b> Name them like "hook 1 captions" (goes to Instagram) and "hook 1 clean" (goes to TikTok). They're paired by name and posted at the same time.`
+      : isCap() ? `<b>Drag the ${esc(S.brand)} videos (or a whole folder) anywhere onto this page.</b> File names don't matter. Each video gets a caption from the box below.`
+      : `<b>Drag videos (or a whole folder of them) anywhere onto this page.</b> Name every video after its code, like air47621. Extra takes can have the same code: the app numbers the takes itself.`}</span>
+    <button class="ghost" data-act="folder">Open folder</button></div>`;
+  if (isCap()) {
+    const n = S.captions_count;
+    h += `<section class="capbox">
+      <div class="caphead">
+        <div><h3>Captions</h3>
+          <p>${n === 0 ? "Type one caption to use it on every video, or several with an empty line between them." :
+              n === 1 ? "One caption: every video gets this one. Add more (with an empty line between) to mix them." :
+              `${n} captions: each video gets a random one, never the same twice in a row.`}</p></div>
+        <div class="capacts"><span class="saved" id="capSaved"></span>
+          ${n > 1 ? `<button type="button" class="ghost" data-act="shuffle">Shuffle</button>` : ""}</div>
+      </div>
+      <textarea id="capText" rows="${Math.min(10, Math.max(3, (S.captions.join("\n\n").match(/\n/g) || []).length + 2))}"
+        placeholder="Made this in 30 seconds with ${esc(S.brand)} #ai&#10;&#10;POV: your new favourite AI tool">${esc(S.captions.join("\n\n"))}</textarea>
+    </section>`;
+  }
+
+  // schedule
+  if (!plan.length) {
+    h += `<div class="empty" id="schedule">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+      <h2>Nothing to post yet</h2>
+      <p>${isCap() ? `Drop the ${esc(S.brand)} videos here. They're spread over the days at ${S.posts_per_day} a day, each with a caption from the box below.` : S.scripts.length ? "The scripts are in. Drop the edited videos here and they'll line up by account and time." : "Drop today's scripts doc and the edited videos here to build the schedule."}</p></div>`;
+  } else if (isCap() && S.group_info.length === 1) {
+    const g = S.group_info[0];
+    h += `<div id="schedule"><div class="colhead" style="margin-bottom:14px"><h3>${esc(g.name)}</h3>
+      <p>${S.posts_per_day} a day, ${S.minutes_between_posts} minutes apart, ${S.captions_count} ${S.captions_count === 1 ? "caption" : "captions"} <button class="link" data-act="captions">Edit captions</button></p>
+      <p class="dndhint">Drag a video onto another to swap their times, also with posts that are already scheduled (dashed). <button class="link" data-act="mix">Mix formats</button>${plan.some(p => p.scheduled) && plan.some(p => !p.scheduled) ? ` · <button class="link" data-act="keep">Keep scheduled posts where they are</button>` : ""}</p>
+      <div class="plat">${platHTML((c.platforms || {})[g.name])}</div></div>`;
+    S.days.forEach(day => {
+      const ps = plan.filter(p => p.day === day);
+      h += `<div class="dayhead"><h4>${longDate(day)}</h4><span>${ps.length} ${ps.length === 1 ? "post" : "posts"}</span></div><div class="gallery">`;
+      ps.forEach(p => h += cardHTML(p, true));
+      h += `</div>`;
+    });
+    h += `</div>`;
+  } else {
+    const cols = S.group_info.length;
+    const slots = [...new Set(plan.map(p => p.slot))].sort((a, b) => a - b);
+    const maxSlot = Math.max(...slots, ...(S.busy || []).map(b => b.slot), S.slots_per_account);
+    const at = {}; plan.forEach(p => at[p.slot + "|" + p.group] = p);
+    const timeOf = {}; plan.forEach(p => timeOf[p.slot] = p.when_label);
+    const plats = (c.platforms || {});
+    h += `<div class="board" id="schedule"><div class="grid" style="grid-template-columns: 64px repeat(${cols}, minmax(160px, 236px))"><div></div>`;
+    S.group_info.forEach(g => {
+      const n = plan.filter(p => p.group === g.name).length;
+      h += `<div class="colhead"><h3>${esc(g.name)}</h3><p>${[g.label || g.header, `${n} ${n === 1 ? "post" : "posts"}`].filter(Boolean).map(esc).join(", ")}</p>
+            <div class="plat">${platHTML(plats[g.name])}</div></div>`;
+    });
+    for (let s = 1; s <= maxSlot; s++) {
+      const t = timeOf[s] || slotTime(s);
+      h += `<div class="rail num">${t}<span>Slot ${s}</span></div>`;
+      S.group_info.forEach(g => {
+        const p = at[s + "|" + g.name];
+        if (!p) {
+          const w = S.missing.find(m => m.group === g.name && m.slot === s);
+          const busy = (S.busy || []).some(b => b.group === g.name && b.slot === s);
+          const free = S.empty.filter(e => e.group === g.name).length > 0;
+          h += `<div class="slot-empty">${busy ? "Already scheduled<br>(earlier batch)" : S.target && s <= S.slots_per_account && free ? "Empty slot<br>Drop one more video to fill it" : ""}</div>`;
+          return;
+        }
+        h += cardHTML(p);
+      });
+    }
+    h += `</div></div>`;
+  }
+
+  // won't be posted
+  if (held.length || skipped.length) {
+    h += `<section class="more" id="held"><h2>Won't be posted</h2><p>These stay in the folder. Fix the reason and they'll appear in the schedule.</p><div class="rows">`;
+    held.forEach(x => h += `<div class="row stop"><div class="mini">${x.code ? thumbHTML(x.file) : ""}</div>
+      <div><b>${esc(x.file)}</b><p>${esc(x.reason)}</p></div>
+      <div class="acts"><button class="ghost" data-rename="${esc(x.file)}">Rename</button><button class="ghost" data-remove="${esc(x.file)}">Remove</button><button class="ghost danger" data-delvid="${esc(x.file)}">Delete</button></div></div>`);
+    skipped.forEach(x => h += `<div class="row"><div class="mini">${thumbHTML(x.file)}</div>
+      <div><b>${esc(x.file)}</b><p>Skipped by you.</p></div>
+      <div class="acts"><button class="ghost" data-unskip="${esc(x.key)}">Put back</button><button class="ghost danger" data-delvid="${esc(x.file)}" data-delkey="${esc(x.key)}">Delete</button></div></div>`);
+    h += `</div></section>`;
+  } else {
+    h += `<div id="held"></div>`;
+  }
+
+  // waiting
+  if (S.missing.length) {
+    h += `<section class="more" id="waiting"><h2>Scripts waiting for a video</h2><p>These scripts are in the doc but no video has been dropped yet.</p><div class="chips">`;
+    S.missing.forEach(m => h += `<span class="chip">air${esc(m.code)} <span>${esc(m.group)}, slot ${m.slot}</span></span>`);
+    h += `</div></section>`;
+  } else {
+    h += `<div id="waiting"></div>`;
+  }
+
+  if (others.length) {
+    h += `<section class="more"><h2>Good to know</h2><ul class="notes">${others.map(o => `<li>${esc(o.text)}</li>`).join("")}</ul></section>`;
+  }
+
+  $("#main").innerHTML = h;
+  if (!posting) setBar();
+}
+
+function slotTime(s) {
+  const [hh, mm] = S.time.split(":").map(Number);
+  const t = hh * 60 + mm + (s - 1) * S.minutes_between_posts;
+  return String(Math.floor(t / 60) % 24).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
+}
+
+function setBar() {
+  const fresh = S.plan.filter(p => !p.scheduled), n = fresh.length, go = $("#go");
+  const moves = S.plan.filter(p => p.scheduled && p.moved).length;
+  const blocked = S.issues.some(i => i.level === "error") || (S.connection.state === "error");
+  go.className = "go";
+  go.disabled = !(n || moves) || blocked;
+  const mv = moves ? `${n ? " + " : ""}move ${moves}` : "";
+  go.textContent = !(n || moves) ? "Nothing to schedule"
+    : (S.has_key ? (n ? `Schedule ${n} ${n === 1 ? "post" : "posts"}${mv}` : `Move ${moves} scheduled ${moves === 1 ? "post" : "posts"}`)
+                 : `Test run, ${n} ${n === 1 ? "post" : "posts"}${mv}`);
+  $("#progress").style.display = "none";
+  if (!n && moves) { $("#barTitle").textContent = `${moves} scheduled ${moves === 1 ? "post gets" : "posts get"} a new time`;
+    $("#barSub").textContent = "Click the button to send the new times to Zernio."; return; }
+  if (!n) { $("#barTitle").textContent = S.plan.length ? "Your scheduled posts" : "Drop videos to get started";
+    $("#barSub").textContent = isCap() ? "Each video you drop gets a time and a caption." : "The schedule fills in as soon as videos and scripts match."; return; }
+  if (blocked) { $("#barTitle").textContent = "Fix the red message first"; $("#barSub").textContent = "Scheduling is paused until it's solved."; return; }
+  const held = S.held.filter(h => !h.skipped).length;
+  const fdays = [...new Set(fresh.map(p => p.day))];
+  $("#barTitle").textContent = S.target ? `${n} of ${S.target} posts ready` : (fdays.length > 1 ? `${n} new ${S.brand} posts over ${fdays.length} days, ${S.posts_per_day} a day`
+        : `${n} ${S.brand} ${n === 1 ? "post" : "posts"} ready, ${fresh.map(p => p.when).sort()[0].slice(11, 16)} to ${fresh.map(p => p.when).sort().at(-1).slice(11, 16)}`) + (moves ? `, ${moves} scheduled ${moves === 1 ? "post moves" : "posts move"}` : "");
+  const gaps = S.empty.length;
+  if (!S.target) { $("#barSub").textContent = held ? `${held} won't be posted. Check the list below.` : "Each video has its caption. Have a quick look, then schedule."; return; }
+  $("#barSub").textContent = gaps ? `${gaps} ${gaps === 1 ? "slot is" : "slots are"} still empty. Add extra takes to reach ${S.target}, or schedule these now.`
+    : (held ? `${held} won't be posted. Check the list below the schedule.` : "All slots are filled. Have a quick look, then schedule.");
+}
+
+// ---------- posting ----------
+$("#go").addEventListener("click", async () => {
+  if (posting) return;
+  posting = true;
+  const go = $("#go"); go.disabled = true; go.textContent = "Scheduling…";
+  $("#progress").style.display = "block";
+  await api("/api/post", {date: S.date, time: S.time});
+  const tick = setInterval(async () => {
+    const st = await (await fetch("/api/status")).json();
+    const pct = st.total ? Math.round(st.done / st.total * 100) : 0;
+    $("#progress i").style.width = pct + "%";
+    $("#barTitle").textContent = st.finished ? "" : `Uploading ${Math.min(st.done + 1, st.total)} of ${st.total}`;
+    $("#barSub").textContent = st.finished ? "" : "Sending to Zernio. Keep this page open.";
+    if (!st.finished) return;
+    clearInterval(tick); posting = false;
+    lastFailed = st.errors.slice();
+    if (st.errors.length) {
+      await load();
+      $("#barTitle").textContent = `${st.done} scheduled, ${st.errors.length} failed`;
+      $("#barSub").textContent = st.errors[0] + (st.errors.length > 1 ? ` (and ${st.errors.length - 1} more)` : "");
+      go.disabled = !S.plan.length; go.className = "go"; go.textContent = `Try again (${S.plan.length})`;
+    } else {
+      const t = st.dry ? `Test run done. ${st.done} posts would be scheduled.` : `Scheduled. ${st.done} posts are in Zernio.`;
+      const sub = st.dry ? "Nothing was sent. Add your Zernio key to post for real." : "The videos moved to the Posted folder. You can close this page.";
+      await load();
+      $("#barTitle").textContent = t; $("#barSub").textContent = sub;
+      go.className = "go done"; go.disabled = true; go.textContent = st.dry ? "Test run done" : "Scheduled";
+    }
+  }, 900);
+});
+
+// ---------- clicks ----------
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-play],[data-skip],[data-unskip],[data-remove],[data-delvid],[data-rename],[data-act],[data-tab]");
+  if (!t) return;
+  if (t.dataset.tab) switchTo(t.dataset.tab);
+  if (t.dataset.play) openPlayer(t.dataset.play);
+  if (t.dataset.skip) await skip(t.dataset.skip, true);
+  if (t.dataset.unskip) await skip(t.dataset.unskip, false);
+  if (t.dataset.rename) { startRename(t); return; }
+  if (t.dataset.delvid) {
+    if (!confirm(`Delete ${t.dataset.delvid}?\n\nIt goes to your Mac's Bin and won't come back in the app.`)) return;
+    const r = await (await api("/api/delete-video", {file: t.dataset.delvid, key: t.dataset.delkey || ""})).json();
+    if (r.error) { toast(r.error); return; }
+    toast("Deleted. It's in your Mac's Bin if you need it back."); load(); return;
+  }
+  if (t.dataset.remove) {
+    await api("/api/remove", {file: t.dataset.remove});
+    toast("Removed. The file is in the Posted folder, under removed."); load();
+  }
+  if (t.dataset.act === "readyadd") {
+    t.disabled = true; t.textContent = "Adding…";
+    const r = await (await api("/api/ready-add", {})).json();
+    if (r.error) { toast(r.error); t.disabled = false; t.textContent = "Add to schedule"; return; }
+    toast(`Added ${r.added.length} ${r.added.length === 1 ? "video" : "videos"} from the Edit board`); load(); return;
+  }
+  if (t.dataset.act === "folder") api("/api/open-folder");
+  if (t.dataset.act === "settings") openSettings();
+  if (t.dataset.act === "captions") { const b = $("#capText"); if (b) { b.scrollIntoView({block: "center"}); b.focus(); } }
+  if (t.dataset.act === "mix") {
+    await api("/api/settings", {order: []});
+    toast("Mixed by format"); load();
+  }
+  if (t.dataset.act === "keep") {
+    const order = [...S.plan.filter(p => p.scheduled).sort((a, b) => a.was.localeCompare(b.was)),
+                   ...S.plan.filter(p => !p.scheduled)].map(p => p.order_id);
+    await api("/api/settings", {order});
+    toast("Scheduled posts stay where they are"); load();
+  }
+  if (t.dataset.act === "shuffle") {
+    await api("/api/settings", {caption_seed: (S.caption_seed || 0) + 1});
+    toast("Captions shuffled"); load();
+  }
+  if (t.dataset.act === "new") { $("#nForm").reset(); $("#newc").showModal(); }
+});
+// rename a file right in the "Won't be posted" list
+function startRename(btn) {
+  const row = btn.closest(".row"), file = btn.dataset.rename;
+  const ext = (file.match(/\.[^.]+$/) || [""])[0], stem = file.slice(0, file.length - ext.length);
+  const box = row.querySelector("div:nth-child(2)");
+  box.innerHTML = `<form class="renamer"><input value="${esc(stem)}" aria-label="New name" spellcheck="false"><span class="ext">${esc(ext)}</span>
+    <button class="primary" type="submit">Save</button><button class="ghost" type="button" data-cancel>Cancel</button></form>
+    <p class="rnote">${isCap() ? "Any name works." : "Put the code in the name, like air47621."}</p>`;
+  const input = box.querySelector("input"); input.focus(); input.select();
+  box.querySelector("[data-cancel]").onclick = () => load();
+  box.querySelector("form").onsubmit = async ev => {
+    ev.preventDefault();
+    const r = await (await api("/api/rename", {file, new: input.value.trim() + ext})).json();
+    if (r.error) { box.querySelector(".rnote").textContent = r.error; return; }
+    toast(`Renamed to ${r.file}`); load();
+  };
+}
+async function skip(key, on) {
+  await api("/api/skip", {key, skip: on});
+  toast(on ? "Skipped" : "Put back in the schedule");
+  load();
+}
+
+function openPlayer(key) {
+  const p = S.plan.find(x => x.key === key); if (!p) return;
+  current = p;
+  $("#pv").src = vidUrl(p.file, p.posted_dir);
+  $("#pTitle").textContent = `${title(p)}${p.version > 1 ? `, take ${p.version}` : ""}`;
+  $("#pMeta").textContent = isCap() ? `${p.group} at ${p.when_label}, caption ${p.caption_no} of ${S.captions_count}`
+                                    : `${p.group} at ${p.when_label}, ${p.language || "language not set"}`;
+  $("#pCap").textContent = p.scheduled ? "Already scheduled. Its caption was set back then." : (p.caption || "No caption");
+  $("#pPlat").innerHTML = platHTML((S.connection.platforms || {})[p.group]);
+  $("#player").showModal(); $("#pv").play().catch(() => {});
+}
+function closePlayer() { $("#pv").pause(); $("#pv").removeAttribute("src"); $("#pv").load(); $("#player").close(); }
+$("#pClose").onclick = closePlayer;
+$("#player").addEventListener("close", () => { $("#pv").pause(); });
+$("#player").addEventListener("click", e => { if (e.target === $("#player")) closePlayer(); });
+$("#pSkip").onclick = async () => { const k = current.skip_key || current.key; closePlayer(); await skip(k, true); };
+
+// ---------- date & time ----------
+$("#dNow").onclick = () => { nowMode = true; load(); };
+$("#dToday").onclick = () => { if (nowMode) pickedTime = null; nowMode = false; pickedDate = S.today; load(); };
+$("#dTomorrow").onclick = () => { if (nowMode) pickedTime = null; nowMode = false; pickedDate = addDays(S.today, 1); load(); };
+$("#date").onchange = e => { if (e.target.value) { nowMode = false; pickedDate = e.target.value; load(); } };
+$("#time").onchange = e => { if (e.target.value) { nowMode = false; pickedTime = e.target.value; load(); } };
+$("#conn").onclick = () => toast(S.connection.text);
+// caption box: saves while you type, refreshes the overview when you click away
+let capTimer = null, capDirty = false;
+async function saveCaps(reload) {
+  const b = $("#capText"); if (!b) return;
+  clearTimeout(capTimer); capDirty = false;
+  const r = await (await api("/api/settings", {captions: b.value})).json();
+  const el = $("#capSaved"); if (el) el.textContent = r.error ? r.error : "Saved";
+  if (reload) load();
+}
+document.addEventListener("input", e => {
+  if (e.target.id !== "capText") return;
+  capDirty = true; const el = $("#capSaved"); if (el) el.textContent = "Saving…";
+  clearTimeout(capTimer); capTimer = setTimeout(() => saveCaps(false), 700);
+});
+document.addEventListener("focusout", e => { if (e.target.id === "capText") saveCaps(true); });
+$("#ppd").onchange = async e => {
+  const r = await (await api("/api/settings", {posts_per_day: e.target.value})).json();
+  if (r.error) { toast(r.error); return; }
+  toast(`${S.brand}: ${e.target.value} posts a day`); load();
+};
+
+// ---------- reorder: drag a card onto another card to swap them ----------
+let dragFile = null;
+document.addEventListener("dragstart", e => {
+  const card = e.target.closest && e.target.closest(".card[draggable=true]");
+  if (!card) return;
+  dragFile = card.dataset.file;
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/x-poster-card", dragFile);
+  card.classList.add("dragging");
+});
+document.addEventListener("dragend", () => {
+  dragFile = null;
+  document.querySelectorAll(".card.dragging,.card.dropover").forEach(c => c.classList.remove("dragging", "dropover"));
+});
+document.addEventListener("dragover", e => {
+  if (!dragFile) return;
+  const card = e.target.closest && e.target.closest(".card[draggable=true]");
+  document.querySelectorAll(".card.dropover").forEach(c => { if (c !== card) c.classList.remove("dropover"); });
+  if (card && card.dataset.file !== dragFile) { e.preventDefault(); card.classList.add("dropover"); }
+});
+document.addEventListener("drop", async e => {
+  if (!dragFile) return;
+  e.preventDefault(); e.stopPropagation();
+  const card = e.target.closest && e.target.closest(".card[draggable=true]");
+  const from = dragFile; dragFile = null;
+  document.querySelectorAll(".card.dragging,.card.dropover").forEach(c => c.classList.remove("dragging", "dropover"));
+  if (!card || card.dataset.file === from) return;
+  const order = [...S.plan].sort((a, b) => a.when.localeCompare(b.when)).map(p => p.order_id || p.file);
+  const i = order.indexOf(from), j = order.indexOf(card.dataset.file);
+  if (i < 0 || j < 0) return;
+  [order[i], order[j]] = [order[j], order[i]];
+  await api("/api/settings", {order});
+  toast("Swapped"); load();
+}, true);
+
+// ---------- drag & drop ----------
+function filesIn(entry) {
+  if (entry.isFile) return new Promise(res => entry.file(f => res([f]), () => res([])));
+  return new Promise(res => {
+    const reader = entry.createReader(), all = [];
+    const next = () => reader.readEntries(async batch => {
+      if (!batch.length) {
+        const out = [];
+        for (const en of all) out.push(...await filesIn(en));
+        return res(out);
+      }
+      all.push(...batch); next();
+    }, () => res([]));
+    next();
+  });
+}
+let dragDepth = 0;
+const isFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
+addEventListener("dragenter", e => {
+  if (!isFiles(e)) return; e.preventDefault(); dragDepth++;
+  $("#cover div").textContent = isCap() ? `Drop the ${S.brand} videos` : "Drop videos and the scripts doc";
+  $("#cover").classList.add("on");
+});
+addEventListener("dragover", e => { if (isFiles(e)) e.preventDefault(); });
+addEventListener("dragleave", e => { if (!isFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $("#cover").classList.remove("on"); } });
+addEventListener("drop", async e => {
+  if (!isFiles(e) || dragFile) return;
+  e.preventDefault(); dragDepth = 0; $("#cover").classList.remove("on");
+  const target = CID;
+  // folders work too: everything inside (also subfolders) is added
+  const entries = [...(e.dataTransfer.items || [])].map(it => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+  let files = [];
+  if (entries.length) {
+    $("#barTitle").textContent = "Reading folder…";
+    for (const en of entries) {
+      const got = await filesIn(en);
+      if (en.isDirectory) got.forEach(f => f._src = en.name);   // remember which folder it came from
+      files.push(...got);
+    }
+  } else files = [...e.dataTransfer.files];
+  const usable = f => /\.(mp4|mov|m4v|docx|pdf|txt)$/i.test(f.name);
+  files = files.filter(f => !f.name.startsWith("."));
+  if (entries.some(en => en.isDirectory)) files = files.filter(usable);   // in a folder, other files are ignored
+  if (!files.length) { toast("No videos found in that folder"); return; }
+  let ok = 0; const bad = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    $("#barTitle").textContent = `Adding ${i + 1} of ${files.length} to ${S.brand}`;
+    $("#barSub").textContent = f.name;
+    const r = await fetch(`/api/upload?c=${enc(target)}&name=${enc(f.name)}${f._src ? `&src=${enc(f._src)}` : ""}`, {method: "PUT", body: f});
+    const j = await r.json(); j.error ? bad.push(j.error) : ok++;
+  }
+  toast(bad.length ? bad[0] : `Added ${ok} ${ok === 1 ? "file" : "files"} to ${S.brand}`);
+  load();
+});
+
+// ---------- settings ----------
+async function openSettings() {
+  const s = await (await fetch(`/api/settings?c=${enc(CID)}`)).json();
+  const f = $("#sForm");
+  f.dataset.kind = s.kind;
+  $("#sTitle").textContent = s.kind === "captions" ? `${S.brand}: captions and settings` : `${S.brand} settings`;
+  f.first_post_time.value = s.first_post_time;
+  f.minutes_between_posts.value = s.minutes_between_posts;
+  if (![...f.timezone.options].some(o => o.value === s.timezone)) f.timezone.add(new Option(s.timezone, s.timezone));
+  f.timezone.value = s.timezone;
+  f.zernio_key.value = "";
+  $("#keyHint").textContent = s.key_hint ? `Current key: ${s.key_hint}. The key is shared by all campaigns.` : "No key yet. Find it in Zernio under Settings, API keys.";
+  if (s.kind === "captions") {
+    f.elements.name.value = s.name; f.zernio_groups.value = (s.zernio_groups || []).join(", ");
+    f.captions.value = s.captions_text || "";
+    f.posts_per_day.value = s.posts_per_day || 3;
+    f.split_platforms.checked = !!s.split_platforms;
+    countCaps();
+  } else {
+    f.scripts_url.value = s.scripts_url || "";
+    $("#mapRows").innerHTML = s.groups.map(g => `<div class="map">
+        <input data-k="header" value="${esc(g.header)}"><input data-k="zernio_group" value="${esc(g.zernio_group)}"><input data-k="label" value="${esc(g.label || "")}"><input type="checkbox" data-k="takes_extra" title="Ticked = test account. Its videos can fill up the other accounts." ${g.takes_extra ? "checked" : ""}></div>`).join("");
+    document.getElementById("xHint")?.remove();
+    $("#mapRows").insertAdjacentHTML("afterend", `<p class="hint" id="xHint" style="margin:10px 0 0">Overflow: every account gets ${s.slots_per_account} posts. If an unticked account is short, it's filled with videos from the ticked (test) accounts, in any language. Ticked accounts are then topped up with whatever is left.</p>`);
+  }
+  $("#settings").showModal();
+}
+function countCaps() {
+  const n = $("#sForm").captions.value.split(/\n\s*\n/).filter(x => x.trim()).length;
+  $("#capHint").textContent = `${n} ${n === 1 ? "caption" : "captions"}. Leave an empty line between captions; a caption can have several lines. They're used in this order and then start over.`;
+}
+$("#sForm").captions.addEventListener("input", countCaps);
+$("#openSettings").onclick = openSettings;
+$("#refresh").onclick = async () => { const b = $("#refresh"); b.classList.add("spin"); await load(true); b.classList.remove("spin"); toast("Up to date"); };
+// read the folder again whenever you come back to this page (e.g. after renaming a file in Finder)
+let lastAuto = 0;
+function autoRefresh() {
+  if (posting || document.hidden || document.querySelector("dialog[open]") || document.querySelector(".renamer")) return;
+  if (Date.now() - lastAuto < 1500) return;
+  lastAuto = Date.now(); load();
+}
+addEventListener("focus", autoRefresh);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) autoRefresh(); });
+$("#sCancel").onclick = () => $("#settings").close();
+$("#sSave").onclick = async () => {
+  const f = $("#sForm");
+  const body = {first_post_time: f.first_post_time.value, minutes_between_posts: f.minutes_between_posts.value,
+                timezone: f.timezone.value, zernio_key: f.zernio_key.value};
+  if (f.dataset.kind === "captions") {
+    Object.assign(body, {name: f.elements.name.value, zernio_groups: f.zernio_groups.value, captions: f.captions.value,
+                         posts_per_day: f.posts_per_day.value, split_platforms: f.split_platforms.checked});
+  } else {
+    body.scripts_url = f.scripts_url.value.trim();
+    body.groups = [...document.querySelectorAll("#mapRows .map")].map(r => {
+      const o = {}; r.querySelectorAll("input").forEach(i => o[i.dataset.k] = i.type === "checkbox" ? i.checked : i.value); return o;
+    });
+  }
+  const r = await (await api("/api/settings", body)).json();
+  if (r.error) { toast(r.error); return; }
+  $("#settings").close(); pickedTime = f.first_post_time.value; toast("Settings saved"); load();
+};
+
+// ---------- delete a campaign ----------
+$("#sDelete").onclick = async () => {
+  const name = S.brand;
+  if (!confirm(`Delete the campaign ${name}?\n\nIt disappears from the app and its folder goes to your Mac's Bin. Its posting history stays in the posted log.`)) return;
+  const r = await (await api("/api/delete-campaign", {})).json();
+  if (r.error) { toast(r.error); return; }
+  $("#settings").close();
+  toast(`${name} deleted`);
+  switchTo("airlearn");
+  setTimeout(() => askDisconnect(r.name), 600);
+};
+
+// ---------- Zernio accounts of deleted campaigns ----------
+let discName = "";
+const PL = {tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", facebook: "Facebook", twitter: "X", threads: "Threads", linkedin: "LinkedIn", pinterest: "Pinterest", bluesky: "Bluesky"};
+async function askDisconnect(name) {
+  discName = name;
+  $("#dTitle").textContent = `Stop paying for ${name}'s accounts?`;
+  $("#dText").textContent = "Looking up the accounts in Zernio…";
+  $("#dList").innerHTML = ""; $("#dGo").disabled = true;
+  if (!$("#disc").open) $("#disc").showModal();
+  try {
+    const r = await (await fetch(`/api/zernio-accounts?name=${enc(name)}`)).json();
+    if (r.error) throw new Error(r.error);
+    if (!r.accounts.length) {
+      $("#dText").textContent = `No accounts found in the Zernio group ${r.groups.join(", ")}. Nothing to disconnect.`;
+      $("#dGo").hidden = true; $("#dLater").hidden = true; $("#dKeep").textContent = "OK";
+      return;
+    }
+    $("#dGo").hidden = false; $("#dLater").hidden = false; $("#dKeep").textContent = "Keep them";
+    $("#dText").textContent = `You're done with ${name}. Zernio charges for connected accounts, so disconnect the ones you don't use anymore. Posts still scheduled on them won't go out.`;
+    $("#dList").innerHTML = r.accounts.map(a => `<label class="dacc"><input type="checkbox" value="${esc(a.id)}" ${a.also_used_by.length ? "" : "checked"}>
+      <span><b>${esc(PL[a.platform] || a.platform)}</b> ${esc(a.name)}${a.also_used_by.length ? `<em>Also used by ${esc(a.also_used_by.join(", "))}: left on</em>` : ""}</span></label>`).join("");
+    $("#dGo").disabled = false;
+  } catch (e) {
+    $("#dText").textContent = `Couldn't reach Zernio (${e.message}). I'll ask again tomorrow.`;
+    $("#dGo").hidden = true;
+  }
+}
+$("#dKeep").onclick = async () => { await api("/api/pending-later", {name: discName, keep: true}); $("#disc").close(); };
+$("#dLater").onclick = async () => { await api("/api/pending-later", {name: discName}); $("#disc").close(); toast("I'll remind you tomorrow"); };
+$("#disc").addEventListener("cancel", () => api("/api/pending-later", {name: discName}));
+$("#dGo").onclick = async () => {
+  const ids = [...document.querySelectorAll("#dList input:checked")].map(i => i.value);
+  if (!ids.length) { toast("Tick the accounts to disconnect"); return; }
+  if (!confirm(`Disconnect ${ids.length} ${ids.length === 1 ? "account" : "accounts"} from Zernio?\n\nTo use them again later you'd have to connect them again in Zernio.`)) return;
+  $("#dGo").disabled = true; $("#dGo").textContent = "Disconnecting…";
+  const r = await (await api("/api/disconnect", {name: discName, ids})).json();
+  $("#dGo").textContent = "Disconnect";
+  if (r.ok) { $("#disc").close(); toast(`Disconnected ${r.done.length} ${r.done.length === 1 ? "account" : "accounts"}. You stop paying for them.`); return; }
+  $("#dGo").disabled = false;
+  $("#dText").textContent = `${r.done.length} done, ${r.failed.length} didn't work: ${r.failed.map(f => f.error).join("; ")}. Try again, or remove them in Zernio itself.`;
+};
+// remind on start
+setTimeout(async () => {
+  try { const r = await (await fetch("/api/pending-disconnect")).json(); if (r.pending && r.pending.length) askDisconnect(r.pending[0].name); } catch (e) {}
+}, 1500);
+
+// ---------- new campaign ----------
+$("#nCancel").onclick = () => $("#newc").close();
+$("#nSave").onclick = async () => {
+  const f = $("#nForm");
+  const name = f.elements.name.value.trim();
+  if (!name) { f.elements.name.focus(); return; }
+  const r = await (await fetch("/api/new-campaign", {method: "POST",
+      body: JSON.stringify({name, zernio_groups: f.zernio_groups.value.trim() || name, split_platforms: f.split_platforms.checked})})).json();
+  if (r.error) { toast(r.error); return; }
+  $("#newc").close(); switchTo(r.id); setTimeout(openSettings, 400);
+};
+
+load();
+</script>
+<script src="/nav.js"></script>
+</body>
+</html>

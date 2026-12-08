@@ -1,0 +1,804 @@
+"""
+Airlearn Poster - local review page.
+Runs a small web server on this Mac only (127.0.0.1) and opens the page in the browser.
+"""
+import json
+import re
+import shutil
+import mimetypes
+import os
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, quote, unquote, urlparse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import engine  # noqa: E402
+import campaigns  # noqa: E402
+import stories  # noqa: E402
+
+PORT = int(os.environ.get("PORT") or 8765)
+HOST = "0.0.0.0" if engine.ONLINE else "127.0.0.1"
+EDITBOARD = os.environ.get("EDITBOARD_URL", "https://edit-board-production.up.railway.app").rstrip("/")
+
+
+# ---------- login (online only) ----------
+import hashlib  # noqa: E402
+import hmac  # noqa: E402
+_SECRET = (os.environ.get("POSTER_SECRET") or hashlib.sha256(("poster|" + os.environ.get("POSTER_PASSWORD", "")).encode()).hexdigest()).encode()
+
+
+def _sign(exp):
+    return f"{exp}.{hmac.new(_SECRET, str(exp).encode(), hashlib.sha256).hexdigest()}"
+
+
+def _cookie_ok(header):
+    for part in (header or "").split(";"):
+        k, _, v = part.strip().partition("=")
+        if k == "ps" and "." in v:
+            exp, sig = v.split(".", 1)
+            if exp.isdigit() and int(exp) > time.time() and hmac.compare_digest(_sign(int(exp)), v):
+                return True
+    return False
+
+
+LOGIN_PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poster</title><script>try{var t=localStorage.getItem("poster.theme");if(!t){var h=new Date().getHours();t=(h>=19||h<7)?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="/look.css"><style>
+form{max-width:400px;margin:12vh auto;display:flex;flex-direction:column;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--shade)}
+h1{margin:0;font-size:34px}input{font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{font:inherit;font-weight:700;font-size:17px;padding:14px;border-radius:14px;border:0;background:var(--go);color:var(--go-ink);cursor:pointer}p{margin:0;color:var(--stop)}
+</style></head><body><form method="post" action="/login"><h1>Poster</h1><label>Password<br><input type="password" name="password" autocomplete="current-password" required autofocus style="width:100%"></label>
+<button type="submit">Log in</button><p>%ERR%</p></form></body></html>"""
+
+
+# ---------- approved videos from the Edit board ----------
+def _eb_token():
+    t = os.environ.get("POSTER_TOKEN", "").strip()
+    if not t:
+        try:
+            with open(os.path.join(engine.ROOT, "editboard_token.txt"), encoding="utf-8") as f:
+                t = f.read().strip()
+        except OSError:
+            t = ""
+    return t
+
+
+_READY = {"at": 0, "videos": [], "error": ""}
+
+
+def _eb_ready(force=False):
+    """The approved videos waiting on the Edit board (asked at most every 30 s)."""
+    import urllib.request
+    tok = _eb_token()
+    if not tok:
+        return {"videos": [], "error": "no_token"}
+    if not force and time.time() - _READY["at"] < 30:
+        return _READY
+    try:
+        req = urllib.request.Request(EDITBOARD + "/api/poster/ready", headers={"Authorization": "Bearer " + tok})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            _READY.update(at=time.time(), videos=json.load(r).get("videos", []), error="")
+    except Exception as e:  # noqa
+        _READY.update(at=time.time(), error=str(e)[:200])
+    return _READY
+STATE = {"running": False, "done": 0, "total": 0, "errors": [], "finished": False, "dry": False, "current": "",
+         "campaign": ""}
+SKIPPED = {}          # campaign id -> set of skipped keys
+
+
+def skipped(cid):
+    return SKIPPED.setdefault(cid or "airlearn", set())
+
+
+def is_airlearn(cid):
+    return cid in (None, "", "airlearn")
+
+
+def valid(cid):
+    """Only known campaign ids are accepted; anything else means Airlearn."""
+    if cid and cid != "airlearn" and campaigns.get(cid):
+        return cid
+    return "airlearn"
+CONN = {"at": 0, "key": None, "groups": None, "result": None}
+
+
+def connection(key, groups):
+    """Checks Zernio (cached for a minute so the page stays fast)."""
+    if not key:
+        return {"ok": False, "state": "nokey", "text": "Add your Zernio key in Settings to post for real."}
+    if CONN["key"] == key and CONN["groups"] == groups and time.time() - CONN["at"] < 60:
+        return CONN["result"]
+    try:
+        targets = engine.get_group_targets(key, groups)
+        res = {"ok": True, "state": "ok", "text": "Connected to Zernio",
+               "platforms": {g: sorted(t["platform"] for t in targets[g]) for g in groups}}
+    except engine.ZernioError as e:
+        res = {"ok": False, "state": "error", "text": str(e)}
+    CONN.update(at=time.time(), key=key, groups=groups, result=res)
+    return res
+
+
+def plan_for(cid, date, tm, skip=True, refresh=False):
+    sk = skipped(cid) if skip else ()
+    if is_airlearn(cid):
+        s = engine.load_settings()
+        data = engine.build_plan(s, date, tm, sk, refresh_doc=refresh)
+        data["minutes_between_posts"] = s["minutes_between_posts"]
+        return data, s
+    data = campaigns.build_plan(cid, date, tm, sk)
+    return data, data["campaign_settings"]
+
+
+def state(cid, date=None, tm=None, refresh=False):
+    key = engine.load_key()
+    if tm == "now":   # "Now" button: today, starting as soon as possible
+        tz = engine.ZoneInfo(engine.load_settings()["timezone"])
+        date, tm = engine.dt.datetime.now(tz).date().isoformat(), engine.earliest_start(tz).strftime("%H:%M")
+    data, s = plan_for(cid, date, tm, refresh=refresh)
+    data.pop("campaign_settings", None)
+    data["connection"] = connection(key, data["groups"])
+    data["campaign"] = cid or "airlearn"
+    data["campaigns"] = campaigns.list_campaigns()
+    data["kind"] = "scripts" if is_airlearn(cid) else "captions"
+    data["brand"] = next((c["name"] for c in data["campaigns"] if c["id"] == data["campaign"]), "Airlearn")
+    data["has_key"] = bool(key)
+    try:
+        data["ready"] = ready_files(cid)
+    except OSError:
+        data["ready"] = {"drive": False, "folder": False, "files": []}
+    data["today"] = engine.dt.datetime.now(engine.ZoneInfo(data["timezone"])).date().isoformat()
+    return data
+
+
+def calendar_data(refresh_views=False):
+    """Everything the app has scheduled, per campaign and day (in the posting time zone), plus daily targets."""
+    s = engine.load_settings()
+    tz = engine.ZoneInfo(s["timezone"])
+    camps = [{"id": "airlearn", "name": s.get("brand", "Airlearn"), "views_goal": int(s.get("views_goal") or 0),
+              "target": s["slots_per_account"] * len(s["groups"]), "accounts": [g["zernio_group"] for g in s["groups"]]}]
+    for c in campaigns.list_campaigns():
+        if c["id"] == "airlearn":
+            continue
+        full = campaigns.get(c["id"]) or {}
+        groups = full.get("zernio_groups") or []
+        camps.append({"id": c["id"], "name": c["name"], "target": int(full.get("posts_per_day", 3)) * max(1, len(groups)),
+                      "accounts": groups, "views_goal": int(full.get("views_goal") or 0)})
+    known = {c["id"] for c in camps}
+    log = engine.load_log()
+    oldest = min((e.get("when", "")[:10] for e in log if e.get("when")), default=None)
+    vc = engine.views_in_background(engine.load_key(), oldest, refresh_views)
+    vmap = vc.get("views") or {}
+    now_utc = engine.dt.datetime.now(engine.dt.timezone.utc)
+    posts = []
+    for e in log:
+        cid = e.get("campaign") or ("airlearn" if str(e.get("key", "")).startswith("air") else "")
+        if cid not in known:
+            continue
+        try:
+            w = engine.dt.datetime.fromisoformat(e["when"]).astimezone(tz)
+        except (KeyError, ValueError):
+            continue
+        name = e.get("file") or ""
+        if ":pair:" in str(e.get("key", "")):
+            name = str(e["key"]).split(":pair:")[1].rsplit(":", 2)[0] + " (IG + TikTok)"
+        ids = [x for x in str(e.get("post_id") or "").split(",") if x and x != "?"]
+        got = [vmap[i] for i in ids if i in vmap]
+        views = sum(got) if got else None
+        if views is None and w < now_utc and ids and vmap:
+            views = None            # posted, but Zernio has no numbers for it (yet)
+        posts.append({"campaign": cid, "group": e.get("group", ""), "day": w.date().isoformat(),
+                      "time": w.strftime("%H:%M"), "when": w.isoformat(), "file": name, "views": views,
+                      "source": e.get("source")})
+    now = engine.dt.datetime.now(tz)
+    return {"campaigns": camps, "posts": posts, "today": now.date().isoformat(), "now": now.isoformat(),
+            "timezone": s["timezone"], "views_updated": vc.get("updated"), "views_error": vc.get("error"), "views_loading": bool(vc.get("loading"))}
+
+
+# ---------- videos approved on the Edit board (copied to Google Drive / Ready to post / <campaign>) ----------
+def _camp_name(cid):
+    return next((c["name"] for c in campaigns.list_campaigns() if c["id"] == (cid or "airlearn")), "")
+
+
+def ready_files(cid):
+    r = _eb_ready()
+    name = _camp_name(cid).strip().lower()
+    files = [v["name"] for v in r["videos"] if str(v.get("campaign", "")).strip().lower() == name]
+    return {"drive": True, "folder": True, "files": files, "error": r.get("error", "")}
+
+
+def ready_add(cid, inbox, names):
+    import urllib.request
+    r = _eb_ready(force=True)
+    name = _camp_name(cid).strip().lower()
+    want = set(names or [])
+    todo = [v for v in r["videos"] if str(v.get("campaign", "")).strip().lower() == name and (not want or v["name"] in want)]
+    if r.get("error") and not todo:
+        raise ValueError("Couldn't reach the Edit board: " + r["error"])
+    added, taken = [], []
+    for v in todo:
+        stem, ext = os.path.splitext(os.path.basename(v["name"]))
+        dest, k = os.path.join(inbox, stem + ext), 2
+        while os.path.exists(dest):
+            dest, k = os.path.join(inbox, f"{stem} ({k}){ext}"), k + 1
+        tmp = dest + ".part"
+        with urllib.request.urlopen(v["url"], timeout=120) as resp, open(tmp, "wb") as out:
+            shutil.copyfileobj(resp, out, 1024 * 1024)
+        os.replace(tmp, dest)
+        engine.remember_source(inbox, os.path.basename(dest), "Edit board")
+        added.append(os.path.basename(dest)); taken.append(v["id"])
+    if taken:
+        req = urllib.request.Request(EDITBOARD + "/api/poster/taken", data=json.dumps({"ids": taken}).encode(), method="POST",
+                                     headers={"Authorization": "Bearer " + _eb_token(), "Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(req, timeout=15).read()
+        except Exception:  # noqa  (the files are here; worst case they show once more)
+            pass
+        _READY["at"] = 0
+    return added
+
+
+def home_data():
+    """Summary for the home page: today per campaign, next post, views this week vs last week."""
+    D = calendar_data()
+    tz = engine.ZoneInfo(D["timezone"])
+    now = engine.dt.datetime.now(tz)
+    today = engine.posting_day(now)
+    t0 = engine.dt.date.fromisoformat(today)
+    per = {c["id"]: 0 for c in D["campaigns"]}
+    nxt, v_now, v_prev, have_views = None, 0, 0, False
+    for p in D["posts"]:
+        w = engine.dt.datetime.fromisoformat(p["when"])
+        day = engine.posting_day(w)
+        if day == today:
+            per[p["campaign"]] = per.get(p["campaign"], 0) + 1
+        if w > now and (nxt is None or w < nxt[0]):
+            nxt = (w, p["campaign"])
+        age = (t0 - engine.dt.date.fromisoformat(day)).days
+        if p["views"] is not None:
+            have_views = True
+            if 0 <= age < 7:
+                v_now += p["views"]
+            elif 7 <= age < 14:
+                v_prev += p["views"]
+    names = {c["id"]: c["name"] for c in D["campaigns"]}
+    camps = [{"id": c["id"], "name": c["name"], "done": per.get(c["id"], 0), "target": c["target"]} for c in D["campaigns"]]
+    key = engine.load_key()
+    s = engine.load_settings()
+    conn = connection(key, [g["zernio_group"] for g in s["groups"]]) if key else {"ok": False, "state": "nokey"}
+    return {"now": now.isoformat(), "today": today, "campaigns": camps,
+            "next": {"time": nxt[0].strftime("%H:%M"), "day": nxt[0].date().isoformat(), "campaign": names.get(nxt[1], "")} if nxt else None,
+            "views": v_now if have_views else None, "views_prev": v_prev if have_views else None,
+            "views_loading": D.get("views_loading"), "zernio": bool(conn.get("ok"))}
+
+
+def posted_dir(cid, sub):
+    """A day folder inside the campaign's Posted folder (for thumbnails of scheduled posts), or None."""
+    if not sub or not re.fullmatch(r"[\w\- ]{1,40}", sub):
+        return None
+    d = os.path.join(campaigns.folders(cid)[1], sub)
+    return d if os.path.isdir(d) else None
+
+
+def run_posting(cid, date, tm):
+    key = engine.load_key()
+    data, s = plan_for(cid, date, tm)
+    inbox, posted = campaigns.folders(cid)
+    # already scheduled posts: only the ones you moved are sent again (new time), the rest stay as they are
+    plan = [p for p in data["plan"] if not p.get("scheduled") or p.get("moved")]
+    STATE.update(running=True, done=0, total=len(plan), errors=[], finished=False, dry=not key, current="",
+                 campaign=cid or "airlearn")
+    try:
+        if not key:
+            for item in plan:
+                STATE["current"] = item["key"]
+                time.sleep(0.15)
+                STATE["done"] += 1
+            return
+        targets = engine.get_group_targets(key, data["groups"])
+        moves = [p for p in plan if p.get("scheduled")]
+        # move the scheduled ones first, so their old times are free before new videos take them
+        for item in moves + [p for p in plan if not p.get("scheduled")]:
+            STATE["current"] = item["key"]
+            try:
+                if item.get("scheduled"):
+                    for pid in str(item["post_id"]).split(","):
+                        engine._call("PUT", f"/posts/{pid}", key,
+                                     {"scheduledFor": item["when"], "timezone": s["timezone"]})
+                    log = engine.load_log()
+                    for e in log:
+                        if str(e.get("post_id")) == str(item["post_id"]):
+                            e["when"] = item["when"]
+                            e["moved_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+                    with open(engine.LOG_FILE, "w", encoding="utf-8") as f:
+                        json.dump(log, f, indent=1, ensure_ascii=False)
+                    STATE["done"] += 1
+                    continue
+                if item.get("pair"):
+                    pid = campaigns.schedule_pair(key, item, targets[item["group"]], s, data["date"], inbox)
+                    engine.finish_item(item, pid, data["date"], inbox, posted, cid)
+                    campaigns.move_posted(item["file_clean"], data["date"], inbox, posted)
+                else:
+                    pid = engine.schedule_item(key, item, targets[item["group"]], s, data["date"], inbox)
+                    engine.finish_item(item, pid, data["date"], inbox, posted, cid or "airlearn")
+                if not is_airlearn(cid):
+                    campaigns.advance_caption(cid, 1)
+                STATE["done"] += 1
+            except engine.ZernioError as e:
+                STATE["errors"].append(f"{item['group']} · {item.get('title') or item['file']}: {e}")
+            except Exception as e:  # noqa  (one bad video never stops the rest)
+                STATE["errors"].append(f"{item['group']} · {item.get('title') or item['file']}: unexpected problem ({e})")
+        if not STATE["errors"]:
+            skipped(cid).clear()
+            if not is_airlearn(cid):
+                campaigns.save(cid, {"order": []})   # done: the next batch is mixed in fresh
+            if is_airlearn(cid):
+                again = engine.build_plan(s, date, tm)
+                if not again["missing"]:
+                    engine.archive_scripts(data["scripts"], data["date"])
+    except engine.ZernioError as e:
+        STATE["errors"].append(str(e))
+    except Exception as e:  # noqa
+        STATE["errors"].append(f"Unexpected problem: {e}")
+    finally:
+        STATE.update(running=False, finished=True, current="")
+        if STATE["errors"]:          # keep a record, so it can be checked later
+            try:
+                with open(os.path.join(engine.ROOT, "app", "posting_errors.log"), "a", encoding="utf-8") as f:
+                    f.write(f"\n{time.strftime('%Y-%m-%d %H:%M:%S')}  {cid or 'airlearn'}  "
+                            f"{STATE['done']} of {STATE['total']} scheduled\n")
+                    for e in STATE["errors"]:
+                        f.write(f"   {e}\n")
+            except OSError:
+                pass
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body, ctype="application/json"):
+        b = body.encode() if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _json(self, obj, code=200):
+        self._send(code, json.dumps(obj, ensure_ascii=False))
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(n) or b"{}") if n else {}
+
+    def _gate(self, u):
+        """Online: everything needs the login, except the login page itself."""
+        if not engine.ONLINE or u.path in ("/login", "/healthz", "/look.css"):
+            return True
+        if not os.environ.get("POSTER_PASSWORD"):
+            self._send(503, "POSTER_PASSWORD isn't set in Railway yet.", "text/plain; charset=utf-8"); return False
+        if _cookie_ok(self.headers.get("Cookie")):
+            return True
+        if self.command == "GET" and not u.path.startswith("/api/"):
+            self.send_response(302); self.send_header("Location", "/login"); self.end_headers()
+        else:
+            self._json({"error": "Log in first."}, 401)
+        return False
+
+    # ---------------------------------------------------------------- GET
+    def do_GET(self):
+        u = urlparse(self.path)
+        if not self._gate(u):
+            return
+        if u.path == "/healthz":
+            return self._send(200, "ok", "text/plain")
+        if u.path == "/login":
+            return self._send(200, LOGIN_PAGE.replace("%ERR%", ""), "text/html; charset=utf-8")
+        if u.path == "/import":
+            with open(os.path.join(HERE, "import.html"), encoding="utf-8") as f:
+                return self._send(200, f.read(), "text/html; charset=utf-8")
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        cid = valid(q.get("c"))
+        inbox, _ = campaigns.folders(cid)
+        try:
+            if u.path == "/":
+                with open(os.path.join(HERE, "home.html"), encoding="utf-8") as f:
+                    self._send(200, f.read(), "text/html; charset=utf-8")
+            elif u.path == "/nav.js":
+                with open(os.path.join(HERE, "nav.js"), encoding="utf-8") as f:
+                    self._send(200, f.read(), "text/javascript; charset=utf-8")
+            elif u.path == "/look.css":
+                with open(os.path.join(HERE, "look.css"), encoding="utf-8") as f:
+                    self._send(200, f.read(), "text/css; charset=utf-8")
+            elif u.path == "/api/home":
+                self._json(home_data())
+            elif u.path in ("/post", "/post/"):
+                with open(os.path.join(HERE, "page.html"), encoding="utf-8") as f:
+                    self._send(200, f.read(), "text/html; charset=utf-8")
+            elif u.path in ("/variations", "/variations/"):
+                with open(os.path.join(HERE, "variations.html"), encoding="utf-8") as f:
+                    self._send(200, f.read(), "text/html; charset=utf-8")
+            elif u.path in ("/stories", "/stories/"):
+                with open(os.path.join(HERE, "stories.html"), encoding="utf-8") as f:
+                    self._send(200, f.read(), "text/html; charset=utf-8")
+            elif u.path == "/api/stories":
+                self._json(stories.view(cid))
+            elif u.path.startswith("/story-media/"):
+                st = next((x for x in stories.load() if x["id"] == u.path[13:]), None)
+                p = stories.media_path(st) if st else None
+                if not p or not os.path.exists(p):
+                    return self._send(404, "{}")
+                ctype = mimetypes.guess_type(p)[0] or "application/octet-stream"
+                with open(p, "rb") as f:
+                    data = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                if q.get("dl"):
+                    self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(st['file'])}")
+                self.end_headers()
+                self.wfile.write(data)
+            elif u.path in ("/calendar", "/calendar/"):
+                with open(os.path.join(HERE, "calendar.html"), encoding="utf-8") as f:
+                    self._send(200, f.read(), "text/html; charset=utf-8")
+            elif u.path == "/api/calendar":
+                self._json(calendar_data(q.get("refresh") == "1"))
+            elif u.path == "/api/campaigns":
+                out = []
+                for c in campaigns.list_campaigns():
+                    if c["id"] == "airlearn":
+                        continue
+                    full = campaigns.get(c["id"]) or {}
+                    out.append({"id": c["id"], "name": c["name"], "split": bool(full.get("split_platforms"))})
+                self._json(out)
+            elif u.path == "/api/state":
+                self._json(state(cid, q.get("date"), q.get("time"), q.get("refresh") == "1"))
+            elif u.path == "/api/status":
+                self._json(STATE)
+            elif u.path == "/api/pending-disconnect":
+                self._json({"pending": campaigns.pending()})
+            elif u.path == "/api/zernio-accounts":
+                name = q.get("name", "")
+                p = next((x for x in campaigns.pending(True) if x["name"] == name), None)
+                groups = p["groups"] if p else ([g for g in q.get("groups", "").split(",") if g.strip()] or [name])
+                key = engine.load_key()
+                if not key:
+                    raise ValueError("No Zernio key yet. Add it in Settings.")
+                used = campaigns.groups_in_use()
+                accs = engine.accounts_in_groups(key, groups)
+                mine = {g.strip().lower() for g in groups}
+                for x in accs:
+                    x["also_used_by"] = sorted({used[g.strip().lower()] for g in x["groups"]
+                                                if g.strip().lower() in used and g.strip().lower() not in mine})
+                self._json({"name": name, "groups": groups, "accounts": accs})
+            elif u.path == "/api/settings":
+                s = engine.load_settings() if is_airlearn(cid) else campaigns.get(cid)
+                s = dict(s)
+                s.pop("campaigns", None)
+                if not is_airlearn(cid):
+                    s["captions_text"] = "\n\n".join(s.get("captions", []))
+                k = engine.load_key()
+                s["key_hint"] = f"{k[:6]}…{k[-4:]}" if k else ""
+                s["kind"] = "scripts" if is_airlearn(cid) else "captions"
+                self._json(s)
+            elif u.path.startswith("/thumb/"):
+                p = engine.thumbnail(unquote(u.path[7:]), posted_dir(cid, q.get("p")) or inbox)
+                if p:
+                    with open(p, "rb") as f:
+                        self._send(200, f.read(), "image/png")
+                else:
+                    self._send(404, "{}")
+            elif u.path.startswith("/video/"):
+                self.serve_video(unquote(u.path[7:]), posted_dir(cid, q.get("p")) or inbox)
+            else:
+                self._send(404, "{}")
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:  # noqa
+            self._json({"error": str(e)}, 500)
+
+    def serve_video(self, name, inbox):
+        path = engine.video_path(name, inbox)
+        if not path:
+            return self._send(404, "{}")
+        size = os.path.getsize(path)
+        start, end = 0, size - 1
+        rng = self.headers.get("Range")
+        if rng and rng.startswith("bytes="):
+            a, _, b = rng[6:].partition("-")
+            start = int(a) if a else 0
+            end = min(int(b) if b else size - 1, size - 1)
+        length = end - start + 1
+        self.send_response(206 if rng else 200)
+        self.send_header("Content-Type", "video/quicktime" if name.lower().endswith(".mov") else "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if rng:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.end_headers()
+        with open(path, "rb") as f:
+            f.seek(start)
+            left = length
+            while left > 0:
+                chunk = f.read(min(1 << 20, left))
+                if not chunk:
+                    break
+                try:
+                    self.wfile.write(chunk)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
+                left -= len(chunk)
+
+    # ---------------------------------------------------------------- PUT (drag & drop)
+    def do_PUT(self):
+        u = urlparse(self.path)
+        if not self._gate(u):
+            return
+        if u.path == "/api/import":
+            try:
+                return self._json(import_backup(self.rfile, int(self.headers.get("Content-Length") or 0)))
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+        qs = parse_qs(u.query)
+        if u.path == "/api/story-upload":
+            try:
+                st = stories.add(valid(qs.get("c", [""])[0]), qs.get("name", [""])[0], self.rfile,
+                                 int(self.headers.get("Content-Length") or 0))
+                return self._json({"story": st})
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+        if u.path != "/api/upload":
+            return self._send(404, "{}")
+        name = qs.get("name", [""])[0]
+        cid = valid(qs.get("c", [""])[0])
+        src = qs.get("src", [""])[0].strip()[:120] or None
+        try:
+            saved = engine.save_upload(name, self.rfile, int(self.headers.get("Content-Length") or 0),
+                                       campaigns.folders(cid)[0], src)
+            self._json({"saved": saved})
+        except ValueError as e:
+            self._json({"error": str(e)}, 400)
+
+    # ---------------------------------------------------------------- POST
+    def do_POST(self):
+        u = urlparse(self.path)
+        if u.path == "/login":
+            n = int(self.headers.get("Content-Length") or 0)
+            pw = parse_qs((self.rfile.read(n) if n else b"").decode()).get("password", [""])[0]
+            want = os.environ.get("POSTER_PASSWORD", "")
+            if want and hmac.compare_digest(pw.encode(), want.encode()):
+                exp = int(time.time()) + 90 * 86400
+                self.send_response(302)
+                self.send_header("Set-Cookie", f"ps={_sign(exp)}; Path=/; HttpOnly; SameSite=Lax; Max-Age={90 * 86400}; Secure")
+                self.send_header("Location", "/"); self.end_headers()
+            else:
+                time.sleep(0.6)
+                self._send(401, LOGIN_PAGE.replace("%ERR%", "Wrong password."), "text/html; charset=utf-8")
+            return
+        if u.path == "/logout":
+            self.send_response(302); self.send_header("Set-Cookie", "ps=; Path=/; Max-Age=0"); self.send_header("Location", "/login"); self.end_headers()
+            return
+        if not self._gate(u):
+            return
+        try:
+            body = self._body()
+            cid = valid(body.get("c"))
+            inbox, posted = campaigns.folders(cid)
+            if u.path == "/api/story-save":
+                try:
+                    self._json({"story": stories.update(body.get("id"), body)})
+                except ValueError as e:
+                    self._json({"error": str(e)}, 400)
+                return
+            if u.path == "/api/story-delete":
+                self._json(stories.remove(body.get("id"), engine.load_key()))
+                return
+            if u.path == "/api/story-done":
+                try:
+                    self._json({"story": stories.mark_done(body.get("id"), body.get("group"), body.get("done"))})
+                except ValueError as e:
+                    self._json({"error": str(e)}, 400)
+                return
+            if u.path == "/api/stories-schedule":
+                key = engine.load_key()
+                if not key:
+                    self._json({"problems": ["Add your Zernio key in Settings first."]})
+                    return
+                self._json({"problems": stories.schedule_all(cid, key)})
+                return
+            if u.path == "/api/post":
+                if not STATE["running"]:
+                    threading.Thread(target=run_posting, args=(cid, body.get("date"), body.get("time")),
+                                     daemon=True).start()
+                self._json({"started": True})
+            elif u.path == "/api/skip":
+                sk = skipped(cid)
+                (sk.add if body.get("skip", True) else sk.discard)(body.get("key", ""))
+                self._json({"ok": True})
+            elif u.path == "/api/settings":
+                if is_airlearn(cid):
+                    engine.save_settings(body)
+                else:
+                    campaigns.save(cid, body)
+                    if (body.get("zernio_key") or "").strip():
+                        engine.save_settings({"zernio_key": body["zernio_key"]})
+                CONN["at"] = 0
+                self._json({"ok": True})
+            elif u.path == "/api/views-goal":
+                goal = max(0, int(body.get("goal") or 0))
+                if is_airlearn(cid):
+                    engine.save_settings({"views_goal": goal})
+                else:
+                    campaigns.save(cid, {"views_goal": goal})
+                self._json({"ok": True})
+            elif u.path == "/api/new-campaign":
+                new_id = campaigns.save("__new__", body)
+                self._json({"ok": True, "id": new_id})
+            elif u.path == "/api/open-folder":
+                if engine.ONLINE:
+                    raise ValueError("The Poster is online now: drag your videos onto the page instead of opening a folder.")
+                subprocess.Popen(["open", posted if body.get("which") == "posted" else inbox])
+                self._json({"ok": True})
+            elif u.path == "/api/rename":
+                old = engine.video_path(body.get("file", ""), inbox)
+                new = os.path.basename((body.get("new") or "").strip())
+                if not old:
+                    raise ValueError("That file isn't in the folder anymore. Click Refresh.")
+                if not new:
+                    raise ValueError("Type a new name.")
+                if not os.path.splitext(new)[1]:
+                    new += os.path.splitext(old)[1]          # keep .mp4 / .mov when it's left out
+                if os.path.splitext(new)[1].lower() not in engine.VIDEO_EXT:
+                    raise ValueError("Keep the video extension (.mp4 or .mov).")
+                dest = os.path.join(inbox, new)
+                if os.path.exists(dest) and os.path.normcase(dest) != os.path.normcase(old):
+                    raise ValueError(f"There is already a file called {new}.")
+                os.rename(old, dest)
+                src = engine.take_source(inbox, os.path.basename(old))
+                if src:
+                    engine.remember_source(inbox, new, src)
+                self._json({"ok": True, "file": new})
+            elif u.path == "/api/ready-add":
+                files = body.get("files") or ready_files(cid)["files"]
+                self._json({"ok": True, "added": ready_add(cid, inbox, files)})
+            elif u.path == "/api/delete-video":
+                p = engine.video_path(body.get("file", ""), inbox)
+                if p:
+                    campaigns.to_bin(p)
+                    engine.take_source(inbox, os.path.basename(p))
+                skipped(cid).discard(body.get("key", ""))
+                self._json({"ok": True})
+            elif u.path == "/api/delete-campaign":
+                if is_airlearn(cid):
+                    raise ValueError("Airlearn can't be deleted.")
+                gone = campaigns.delete(cid)
+                SKIPPED.pop(cid, None)
+                CONN["at"] = 0
+                self._json({"ok": True, **gone})
+            elif u.path == "/api/disconnect":
+                key = engine.load_key()
+                done, failed = [], []
+                for aid in body.get("ids", []):
+                    try:
+                        engine.disconnect_account(key, aid)
+                        done.append(aid)
+                    except Exception as ex:  # noqa
+                        failed.append({"id": aid, "error": str(ex)})
+                if not failed:
+                    campaigns.set_pending(body.get("name", ""), None)
+                self._json({"ok": not failed, "done": done, "failed": failed})
+            elif u.path == "/api/pending-later":
+                campaigns.set_pending(body.get("name", ""), None if body.get("keep") else 24 * 3600)
+                self._json({"ok": True})
+            elif u.path == "/api/remove":
+                p = engine.video_path(body.get("file", ""), inbox)
+                if p:
+                    trash = os.path.join(posted, "removed")
+                    os.makedirs(trash, exist_ok=True)
+                    os.replace(p, os.path.join(trash, os.path.basename(p)))
+                self._json({"ok": True})
+            else:
+                self._send(404, "{}")
+        except Exception as e:  # noqa
+            self._json({"error": str(e)}, 400)
+
+
+IMPORT_OK = re.compile(r"^(settings\.json|zernio_key\.txt|editboard_token\.txt|app/(posted_log|saved_scripts|stories|upload_sources|views_cache)\.json"
+                       r"|1 - Drop videos and script here/[^/]+|Campaigns/[^/]+/1 - Drop videos here/[^/]+|Stories/.+)$")
+
+
+def import_backup(stream, length):
+    """Restores the Mac backup (a .zip) onto the online disk. Only the Poster's own files are taken."""
+    import tempfile
+    import zipfile
+    if not engine.ONLINE:
+        raise ValueError("Importing is only for the online Poster.")
+    if length <= 0 or length > 8 * 1024 ** 3:
+        raise ValueError("That file is empty or too big.")
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
+    try:
+        left = length
+        while left > 0:
+            chunk = stream.read(min(left, 1024 * 1024))
+            if not chunk:
+                break
+            tmp.write(chunk); left -= len(chunk)
+        tmp.close()
+        n = 0
+        with zipfile.ZipFile(tmp.name) as z:
+            for info in z.infolist():
+                name = info.filename.replace("\\", "/").lstrip("/")
+                name = name.split("/", 1)[1] if name.startswith("Airlearn Poster/") else name
+                if info.is_dir() or ".." in name.split("/") or not IMPORT_OK.match(name) or "/." in "/" + name:
+                    continue
+                dest = os.path.join(engine.ROOT, *name.split("/"))
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with z.open(info) as src, open(dest, "wb") as out:
+                    shutil.copyfileobj(src, out, 1024 * 1024)
+                n += 1
+        campaigns.list_campaigns()
+        return {"ok": True, "files": n}
+    except zipfile.BadZipFile:
+        raise ValueError("That isn't a valid backup .zip.")
+    finally:
+        try:
+            os.remove(tmp.name)
+        except OSError:
+            pass
+
+
+def cleanup_loop():
+    """Online the disk is paid per GB: posted videos and the Bin are emptied after 7 days."""
+    while True:
+        try:
+            cut = time.time() - 7 * 86400
+            dirs = [engine.POSTED, os.path.join(engine.ROOT, "Bin")]
+            cdir = os.path.join(engine.ROOT, "Campaigns")
+            if os.path.isdir(cdir):
+                dirs += [os.path.join(cdir, d, "2 - Posted") for d in os.listdir(cdir)]
+            for d in dirs:
+                for root, _, files in os.walk(d):
+                    for f in files:
+                        p = os.path.join(root, f)
+                        if os.path.getmtime(p) < cut and os.path.splitext(f)[1].lower() in engine.VIDEO_EXT | {".png", ".jpg", ".jpeg"}:
+                            os.remove(p)
+        except Exception:  # noqa
+            pass
+        time.sleep(6 * 3600)
+
+
+def main():
+    os.makedirs(engine.INBOX, exist_ok=True)
+    os.makedirs(engine.POSTED, exist_ok=True)
+    engine.load_settings()
+    def doc_watch():
+        while True:
+            try:
+                engine.background_doc_check(engine.load_settings())
+            except Exception:  # noqa  (no internet etc.: try again next round)
+                pass
+            time.sleep(15 * 60)
+    threading.Thread(target=doc_watch, daemon=True).start()
+    threading.Thread(target=stories.reminder_loop, args=(PORT,), daemon=True).start()
+    if engine.ONLINE:
+        threading.Thread(target=cleanup_loop, daemon=True).start()
+    srv = ThreadingHTTPServer((HOST, PORT), Handler)
+    url = f"http://127.0.0.1:{PORT}/"
+    campaigns.list_campaigns()
+    print(f"Poster is running at {url}\nKeep this window open while you post. Close it when you're done.")
+    if "--no-browser" not in sys.argv and not engine.ONLINE:
+        webbrowser.open(url)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

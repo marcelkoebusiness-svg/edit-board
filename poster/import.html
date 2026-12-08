@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poster · Move from Mac</title>
+<script>try{var t=localStorage.getItem("poster.theme");if(!t){var h=new Date().getHours();t=(h>=19||h<7)?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="/look.css">
+<style>
+main{max-width:640px;margin:6vh auto;padding:0 16px;display:flex;flex-direction:column;gap:16px}
+.drop{border:2px dashed var(--line);border-radius:18px;padding:40px 20px;text-align:center;cursor:pointer;background:var(--surface)}
+.drop.over{border-color:var(--go)}.drop b{font-size:19px;display:block}.drop span{color:var(--mid)}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--go);transition:width .3s}
+p{margin:0;color:var(--mid)}.ok{color:var(--ok)}.bad{color:var(--stop)}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in"></div></header>
+<main>
+  <h1 style="margin:0">Move your Poster from the Mac</h1>
+  <p>Drop the backup file <b>Poster backup.zip</b> from your Desktop here. It brings over your settings, campaigns, posting history, saved scripts, stories and the videos that were waiting to be posted.</p>
+  <label class="drop" id="drop"><input type="file" accept=".zip" id="file" hidden><b>Drop Poster backup.zip here</b><span>or click to choose it</span></label>
+  <div class="bar" id="bar" hidden><i></i></div>
+  <p id="msg"></p>
+</main>
+<script>
+{
+const $ = s => document.querySelector(s);
+function send(f) {
+  if (!f) return;
+  $("#bar").hidden = false; $("#msg").className = ""; $("#msg").textContent = "Uploading " + f.name + "…";
+  const x = new XMLHttpRequest(); x.open("PUT", "/api/import");
+  x.upload.onprogress = e => { $("#bar i").style.width = Math.round(e.loaded / e.total * 100) + "%"; };
+  x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {}
+    if (x.status === 200 && j.ok) { $("#msg").className = "ok"; $("#msg").textContent = `Done: ${j.files} files moved over. Opening your Poster…`; setTimeout(() => location.href = "/", 2000); }
+    else { $("#msg").className = "bad"; $("#msg").textContent = j.error || "Something went wrong. Try again."; } };
+  x.onerror = () => { $("#msg").className = "bad"; $("#msg").textContent = "The upload stopped. Check your internet and try again."; };
+  x.send(f);
+}
+$("#file").onchange = e => send(e.target.files[0]);
+document.addEventListener("dragover", e => { e.preventDefault(); $("#drop").classList.add("over"); });
+document.addEventListener("dragleave", () => $("#drop").classList.remove("over"));
+document.addEventListener("drop", e => { e.preventDefault(); $("#drop").classList.remove("over"); send(e.dataTransfer.files[0]); });
+}
+</script>
+<script src="/nav.js"></script>
+</body>
+</html>

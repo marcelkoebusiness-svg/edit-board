@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem("poster.theme");if(!t){var h=new Date().getHours();t=(h>=19||h<7)?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="light"}</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar Poster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #ffffff; --surface: #f4f4f4; --raised: #ffffff; --ink: #000000; --mid: #6b6b6b; --faint: #a3a3a3;
+  --line: #e4e4e4; --go: #0f8a4a; --go-soft: #e3f3ea; --stop: #c8341f; --stop-soft: #fbeeeb; --warn: #9a6a00; --warn-soft: #fbf3df;
+}
+:root[data-theme="dark"] {
+    --bg: #000000; --surface: #141414; --raised: #1b1b1b; --ink: #ffffff; --mid: #9d9d9d; --faint: #5f5f5f;
+    --line: #2a2a2a; --go: #1fae63; --go-soft: #0f2a1c; --stop: #ff6b55; --stop-soft: #2a1512; --warn: #e2b23c; --warn-soft: #2a2312;
+}
+.themebtn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.themebtn:hover { border-color: var(--mid); }
+:root[data-theme="dark"] .themebtn .moon, :root:not([data-theme="dark"]) .themebtn .sun { display: none; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 15px/1.45 "Geist", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1480px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.mark { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
+.mark i { width: 22px; height: 22px; border-radius: 6px; background: var(--ink); display: grid; place-items: center; }
+.mark i::after { content: ""; border-left: 8px solid var(--bg); border-top: 5px solid transparent; border-bottom: 5px solid transparent; margin-left: 2px; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+.tabs a { padding: 7px 12px; border-radius: 9px; color: var(--mid); font-weight: 500; text-decoration: none; }
+.tabs a:hover { background: var(--surface); color: var(--ink); }
+.tabs a[aria-current="page"] { background: var(--surface); color: var(--ink); }
+
+main { max-width: 1480px; margin: 0 auto; padding: 32px 28px 80px; }
+h1 { font-size: 40px; line-height: 1; letter-spacing: -.035em; margin: 0; font-weight: 600; }
+.sub { color: var(--mid); margin: 8px 0 0; }
+h2 { font-size: 20px; letter-spacing: -.02em; margin: 0 0 4px; font-weight: 600; }
+section { margin-top: 40px; }
+section > p.lead { color: var(--mid); margin: 0 0 16px; }
+
+/* runway */
+.runway { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.run { border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; background: var(--raised); display: grid; gap: 6px; }
+.run h3 { margin: 0; font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.run h3 span { font-size: 13px; font-weight: 500; color: var(--mid); }
+.run .big { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.05; }
+.run .big small { font-size: 15px; font-weight: 500; color: var(--mid); letter-spacing: 0; }
+.run p { margin: 0; color: var(--mid); font-size: 14px; }
+.badge { justify-self: start; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
+.badge.ok { background: var(--go-soft); color: var(--go); }
+.badge.soon { background: var(--warn-soft); color: var(--warn); }
+.badge.now { background: var(--stop-soft); color: var(--stop); }
+
+/* grid */
+.gridhead { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.nav { display: flex; gap: 6px; }
+.ghost { border: 1px solid var(--line); background: var(--raised); border-radius: 10px; padding: 7px 13px; }
+.ghost:hover { border-color: var(--faint); }
+.board { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--raised); }
+table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+th, td { padding: 0; }
+thead th { position: sticky; top: 0; background: var(--raised); font-weight: 500; font-size: 12px; color: var(--mid); padding: 12px 3px 8px; text-align: center; white-space: nowrap; }
+thead th b { display: block; font-size: 15px; color: var(--ink); font-weight: 600; }
+thead th.today b { color: var(--bg); background: var(--ink); border-radius: 8px; padding: 1px 0; margin: 0 6px; }
+thead th.wknd { color: var(--faint); }
+tbody th { text-align: left; padding: 6px 16px 6px 18px; position: sticky; left: 0; background: var(--raised); z-index: 1; white-space: nowrap; border-right: 1px solid var(--line); }
+tbody th b { display: block; font-weight: 600; }
+tbody th span { color: var(--mid); font-size: 12.5px; font-weight: 400; }
+tbody tr + tr th, tbody tr + tr td { border-top: 1px solid var(--line); }
+td { text-align: center; padding: 6px 3px; }
+td.tcol { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.cell { width: 46px; height: 40px; border-radius: 9px; border: 1px solid transparent; display: grid; place-items: center; font-size: 13px; font-weight: 600; margin: 0 auto; background: none; padding: 0; position: relative; overflow: hidden; }
+.cell .vbar { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--go); }
+.cell .vbar.zero { width: 100%; background: var(--stop); opacity: .7; }
+.vgoal { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--mid); font-size: 12.5px; font-weight: 400; }
+.vgoal input { width: 76px; font: inherit; font-size: 12.5px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--ink); }
+.vstatus { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; color: var(--mid); font-size: 13px; margin: 0 0 10px; }
+.vstatus.err { color: var(--stop); }
+.tip { position: fixed; z-index: 60; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.45; max-width: 280px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.tip b { font-weight: 600; }
+.tip .muted { opacity: .7; }
+.li { grid-template-columns: 52px 80px 1fr 90px !important; }
+.li .v { text-align: right; font-variant-numeric: tabular-nums; }
+.li .v.hit { color: var(--go); font-weight: 600; }
+.li .v.low { color: var(--stop); }
+.cell.full { background: var(--ink); color: var(--bg); }
+.cell.part { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.cell.miss { background: var(--stop-soft); color: var(--stop); border-color: color-mix(in srgb, var(--stop) 35%, transparent); }
+.cell.plan { background: var(--go-soft); color: var(--go); }
+.cell.planpart { background: none; color: var(--go); border: 1.5px solid var(--go); }
+.cell.open { border: 1.5px dashed var(--line); color: var(--faint); font-weight: 400; }
+.cell.none { color: var(--faint); font-weight: 400; }
+button.cell:hover { filter: brightness(.94); }
+:root[data-theme="dark"] button.cell:hover { filter: brightness(1.25); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--mid); font-size: 13px; margin-top: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 16px; height: 16px; border-radius: 5px; display: inline-block; }
+
+/* week summary */
+.week { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.wk { border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; background: var(--raised); }
+.wk b { font-weight: 600; }
+.wk .bar { height: 6px; background: var(--surface); border-radius: 99px; overflow: hidden; margin: 10px 0 6px; }
+.wk .bar i { display: block; height: 100%; background: var(--ink); }
+.wk p { margin: 0; color: var(--mid); font-size: 14px; }
+
+/* hit rate */
+.hits { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.hit { border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; background: var(--raised); display: grid; gap: 10px; align-content: start; }
+.hit h3 { margin: 0; font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.hit h3 span { font-size: 13px; font-weight: 500; color: var(--mid); }
+.hit .pct { font-size: 40px; font-weight: 600; letter-spacing: -.035em; line-height: 1; }
+.hit .pct small { font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--mid); margin-left: 6px; }
+.hit .delta { font-size: 13px; font-weight: 600; }
+.hit .delta.up { color: var(--go); } .hit .delta.down { color: var(--stop); } .hit .delta.flat { color: var(--mid); }
+.hit .muted { color: var(--mid); font-size: 14px; margin: 0; }
+.spark { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; align-items: end; }
+.spark div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 92px; }
+.spark b { font-size: 11px; font-weight: 600; color: var(--mid); font-variant-numeric: tabular-nums; }
+.spark i { width: 100%; max-width: 30px; border-radius: 5px 5px 2px 2px; background: var(--surface); display: block; }
+.spark i.cur { background: var(--ink); } .spark i.past { background: color-mix(in srgb, var(--ink) 35%, var(--surface)); }
+.spark span { font-size: 11px; color: var(--mid); }
+.accs { display: grid; gap: 6px; }
+.acc { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.acc .n { white-space: nowrap; }
+.acc .track { height: 6px; background: var(--surface); border-radius: 99px; overflow: hidden; }
+.acc .track i { display: block; height: 100%; background: var(--go); }
+.acc .n { text-align: right; color: var(--mid); font-variant-numeric: tabular-nums; }
+.hit .setgoal { border: 1.5px dashed var(--line); border-radius: 12px; padding: 14px; color: var(--mid); font-size: 14px; }
+
+/* day dialog */
+dialog { border: 0; border-radius: 20px; padding: 0; background: var(--raised); color: var(--ink); box-shadow: 0 30px 80px rgba(0,0,0,.35); width: min(560px, 94vw); }
+dialog::backdrop { background: rgba(0,0,0,.5); }
+.dlg { padding: 24px; display: grid; gap: 14px; }
+.dlg h3 { margin: 0; font-size: 21px; letter-spacing: -.02em; }
+.dlg .meta { margin: 0; color: var(--mid); }
+.list { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.li { display: grid; grid-template-columns: 52px 90px 1fr; gap: 10px; padding: 9px 14px; font-size: 14px; border-top: 1px solid var(--line); }
+.li:first-child { border-top: 0; }
+.li .t { font-weight: 600; }
+.li .g { color: var(--mid); }
+.li .f { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.primary { background: var(--ink); color: var(--bg); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 600; justify-self: end; }
+
+.empty { border: 1.5px dashed var(--line); border-radius: 16px; padding: 40px; text-align: center; color: var(--mid); }
+@media (max-width: 760px) { .top-in, main { padding-left: 16px; padding-right: 16px; } h1 { font-size: 32px; } }
+</style>
+<link rel="stylesheet" href="/look.css">
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="mark" href="/"><i aria-hidden="true"></i>Poster</a>
+  <nav class="tabs" id="tabs" aria-label="Pages"></nav>
+  <span style="margin-left:auto"></span><button type="button" class="themebtn" id="themeBtn" aria-label="Switch light or dark" title="Switch light or dark" onclick="(function(){var r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('poster.theme',t)}catch(e){}})()">
+      <svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+</div></header>
+
+<main>
+  <h1>Calendar</h1>
+  <p class="sub" id="sub">What went out, what's coming, and when to record again.</p>
+
+  <section>
+    <h2>When to record again</h2>
+    <p class="lead">How far ahead each campaign is scheduled.</p>
+    <div class="runway" id="runway"></div>
+  </section>
+
+  <section>
+    <div class="gridhead">
+      <div><h2>Posts per day</h2><p class="lead" style="margin:0">Each square shows how many posts went out (or are planned) against the daily goal. Click a day to see the videos.</p></div>
+      <div class="nav">
+        <button class="ghost" id="prev" type="button">Earlier</button>
+        <button class="ghost" id="now" type="button">Today</button>
+        <button class="ghost" id="next" type="button">Later</button>
+      </div>
+    </div>
+    <p class="vstatus" id="vstatus"></p>
+    <div class="board" id="board"></div>
+    <div class="legend">
+      <span><i style="background:var(--ink)"></i>Goal reached</span>
+      <span><i style="background:var(--surface);border:1px solid var(--line)"></i>Some posts</span>
+      <span><i style="background:var(--stop-soft);border:1px solid var(--stop)"></i>Nothing posted</span>
+      <span><i style="background:var(--go-soft)"></i>Planned, full</span>
+      <span><i style="border:1.5px solid var(--go)"></i>Planned, not full</span>
+      <span><i style="border:1.5px dashed var(--faint)"></i>Nothing planned yet</span>
+      <span><i style="height:4px;width:18px;background:var(--go);border-radius:2px"></i>Share of videos that hit the view goal</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>View goal hit rate</h2>
+    <p class="lead">Share of posted videos that reached the campaign's minimum views, last 7 days. Set the goal next to each campaign in the overview above.</p>
+    <div class="hits" id="hits"></div>
+  </section>
+
+  <section>
+    <h2>Last 7 days</h2>
+    <p class="lead">Posts that went out compared to the daily goal.</p>
+    <div class="week" id="week"></div>
+  </section>
+</main>
+
+<div class="tip" id="tip" hidden></div>
+<dialog id="day"><div class="dlg">
+  <h3 id="dTitle"></h3>
+  <p class="meta" id="dMeta"></p>
+  <div class="list" id="dList"></div>
+  <button class="primary" type="button" id="dClose">Close</button>
+</div></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DAY = 864e5;
+let D = null, offset = 0;            // offset in days for the visible window
+const PAST = 10, AHEAD = 10;         // window: 10 days back, today, 10 days ahead
+
+const iso = d => d.toISOString().slice(0, 10);
+const parse = s => new Date(s + "T12:00:00Z");
+const add = (s, n) => iso(new Date(parse(s).getTime() + n * DAY));
+const between = (a, b) => Math.round((parse(b) - parse(a)) / DAY);
+const fmtShort = s => parse(s).toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short", timeZone: "UTC"});
+const fmtLong = s => parse(s).toLocaleDateString(undefined, {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"});
+
+let loadTry = 0, viewsTimer = null;
+async function load(refreshViews) {
+  let data;
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+    const r = await fetch("/api/calendar" + (refreshViews === true ? "?refresh=1" : ""), {signal: ctl.signal});
+    clearTimeout(t);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    data = await r.json();
+  } catch (e) {
+    // the app isn't answering (closed, or busy): say so and keep trying, instead of staying empty
+    loadTry++;
+    $("#sub").innerHTML = `<span style="color:var(--bad,#b42318)">Can't reach the Poster app right now. Is the Terminal window of Post Airlearn still open?</span> Trying again…`;
+    setTimeout(() => load(), Math.min(3000 * loadTry, 15000));
+    return;
+  }
+  loadTry = 0;
+  D = data;
+  clearTimeout(viewsTimer);
+  if (D.views_loading) viewsTimer = setTimeout(() => load(), 6000);   // views are still coming in from Zernio
+  D.count = {};                           // campaign|day -> posts
+  D.byDay = {};
+  D.posts.forEach(p => {
+    const k = p.campaign + "|" + p.day;
+    D.count[k] = (D.count[k] || 0) + 1;
+    (D.byDay[k] = D.byDay[k] || []).push(p);
+  });
+  D.first = {};                           // first day each campaign posted (no red before it started)
+  D.posts.forEach(p => { if (!D.first[p.campaign] || p.day < D.first[p.campaign]) D.first[p.campaign] = p.day; });
+  $("#tabs").innerHTML = "";
+  $("#sub").textContent = `What went out, what's coming, and when to record again. Times in ${D.timezone.split("/").pop().replace(/_/g, " ")} time.`;
+  render();
+}
+
+function runway(c) {
+  const days = Object.keys(D.count).filter(k => k.startsWith(c.id + "|")).map(k => k.split("|")[1]).filter(d => d >= D.today).sort();
+  const nowIso = D.now;
+  const upcoming = D.posts.filter(p => p.campaign === c.id && p.when > nowIso).length;
+  if (!days.length || !upcoming) return {last: null, left: 0, upcoming: 0};
+  const last = days.at(-1);
+  return {last, left: between(D.today, last), upcoming};
+}
+
+const nf = n => Number(n || 0).toLocaleString();
+function viewStats(c, list) {
+  const done = list.filter(p => p.when <= D.now);
+  const withV = done.filter(p => p.views !== null && p.views !== undefined);
+  const hits = c.views_goal ? withV.filter(p => p.views >= c.views_goal).length : 0;
+  const total = withV.reduce((s, p) => s + p.views, 0);
+  const best = withV.slice().sort((a, b) => b.views - a.views)[0];
+  return {done: done.length, withV: withV.length, hits, total, best};
+}
+function renderStatus() {
+  const el = $("#vstatus");
+  if (D.views_loading) { el.className = "vstatus"; el.innerHTML = `Getting the latest views from Zernio… (the calendar already works, views fill in by themselves)<span id="vupd"></span>`; $("#vupd").onclick = null; return; }
+  if (D.views_error) { el.className = "vstatus err"; el.innerHTML = `Views: ${esc(D.views_error)} <button class="ghost" id="vupd" type="button">Try again</button>`; }
+  else {
+    el.className = "vstatus";
+    const t = D.views_updated ? new Date(D.views_updated) : null;
+    const mins = t ? Math.max(0, Math.round((Date.now() - t) / 60000)) : null;
+    el.innerHTML = `Views from Zernio${t ? `, updated ${mins < 1 ? "just now" : mins + " min ago"}` : ""}. Hover a day to see how it did. <button class="ghost" id="vupd" type="button">Update views</button>`;
+  }
+  $("#vupd").onclick = async () => { $("#vupd").textContent = "Updating…"; await load(true); };
+}
+function render() {
+  renderStatus();
+  if (!D.posts.length) {
+    $("#runway").innerHTML = `<div class="empty">Nothing scheduled yet. Once you schedule posts, they show up here.</div>`;
+    $("#board").innerHTML = ""; $("#week").innerHTML = ""; return;
+  }
+  // runway cards
+  $("#runway").innerHTML = D.campaigns.map(c => {
+    const r = runway(c);
+    let badge, big, line;
+    if (!r.last) {
+      badge = `<span class="badge now">Record now</span>`;
+      big = `Nothing planned`;
+      line = D.first[c.id] ? `Last post went out ${fmtShort(lastPostDay(c.id))}.` : "Nothing scheduled for this campaign yet.";
+    } else {
+      const left = r.left;
+      badge = left <= 0 ? `<span class="badge now">Record now: runs out today</span>`
+            : left <= 2 ? `<span class="badge soon">Record soon</span>` : `<span class="badge ok">On track</span>`;
+      big = `${left <= 0 ? "Today" : left === 1 ? "1 day" : left + " days"} <small>${left > 0 ? "left" : "is the last day"}</small>`;
+      line = `Planned through ${fmtShort(r.last)}, ${r.upcoming} ${r.upcoming === 1 ? "post" : "posts"} still to go out.`;
+    }
+    return `<div class="run"><h3>${esc(c.name)} <span>${c.target} a day</span></h3><div class="big num">${big}</div><p>${line}</p>${badge}</div>`;
+  }).join("");
+
+  // grid
+  const start = add(D.today, offset - PAST), days = Array.from({length: PAST + AHEAD + 1}, (_, i) => add(start, i));
+  let h = `<table><thead><tr><th></th>`;
+  days.forEach(d => {
+    const dt = parse(d), wd = dt.getUTCDay();
+    h += `<th class="${d === D.today ? "today" : ""} ${wd === 0 || wd === 6 ? "wknd" : ""}">${dt.toLocaleDateString(undefined, {weekday: "short", timeZone: "UTC"})}<b class="num">${dt.getUTCDate()}</b></th>`;
+  });
+  h += `</tr></thead><tbody>`;
+  D.campaigns.forEach(c => {
+    h += `<tr><th scope="row"><b>${esc(c.name)}</b><span>goal ${c.target} a day</span>
+      <label class="vgoal">views goal <input type="number" min="0" step="100" inputmode="numeric" data-goal="${esc(c.id)}" value="${c.views_goal || ""}" placeholder="none"></label></th>`;
+    days.forEach(d => {
+      const n = D.count[c.id + "|" + d] || 0;
+      const past = d < D.today, today = d === D.today;
+      let cls, label = n || "";
+      if (past || today) {
+        if (n >= c.target) cls = "full";
+        else if (n > 0) cls = "part";
+        else if (D.first[c.id] && d >= D.first[c.id] && past) { cls = "miss"; label = "0"; }
+        else { cls = today ? "open" : "none"; label = today ? "0" : ""; }
+      } else {
+        cls = n >= c.target ? "plan" : n > 0 ? "planpart" : "open";
+        if (!n) label = "";
+      }
+      const tip = `${c.name}, ${fmtLong(d)}: ${n} of ${c.target}`;
+      let bar = "";
+      if (n && c.views_goal) {
+        const st = viewStats(c, D.byDay[c.id + "|" + d] || []);
+        if (st.withV) bar = st.hits ? `<i class="vbar" style="width:${Math.round(st.hits / st.withV * 100)}%"></i>` : `<i class="vbar zero"></i>`;
+      }
+      h += `<td class="${today ? "tcol" : ""}">` + (n
+        ? `<button class="cell num ${cls}" data-c="${esc(c.id)}" data-d="${d}" aria-label="${esc(tip)}">${label}${bar}</button>`
+        : `<span class="cell num ${cls}" data-c="${esc(c.id)}" data-d="${d}" aria-label="${esc(tip)}">${label}</span>`) + `</td>`;
+    });
+    h += `</tr>`;
+  });
+  h += `</tbody></table>`;
+  $("#board").innerHTML = h;
+  // scroll so today is in view on small screens
+  const t = $("#board thead th.today"); if (t) $("#board").scrollLeft = Math.max(0, t.offsetLeft - 220);
+
+  renderHits();
+
+  // last 7 days
+  const week = Array.from({length: 7}, (_, i) => add(D.today, -7 + i));
+  $("#week").innerHTML = D.campaigns.map(c => {
+    const active = week.filter(d => D.first[c.id] && d >= D.first[c.id]);
+    const goal = active.length * c.target;
+    const done = week.reduce((s, d) => s + (D.count[c.id + "|" + d] || 0), 0);
+    const empty = active.filter(d => !(D.count[c.id + "|" + d])).length;
+    const pct = goal ? Math.min(100, Math.round(done / goal * 100)) : 0;
+    return `<div class="wk"><b>${esc(c.name)}</b>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <p class="num">${goal ? `${done} of ${goal} posts (${pct}%)` : "Not active in the last 7 days"}${empty ? `, ${empty} ${empty === 1 ? "day" : "days"} with nothing` : ""}</p>
+      ${(() => { const st = viewStats(c, D.posts.filter(p => p.campaign === c.id && p.day >= week[0] && p.day < D.today + "~"));
+        if (!st.withV) return "";
+        return `<p class="num">${nf(st.total)} views${c.views_goal ? `, ${st.hits} of ${st.withV} videos hit ${nf(c.views_goal)}` : ""}</p>`; })()}</div>`;
+  }).join("");
+}
+
+// share of posted videos (with views) that reached the campaign's views goal, per period
+function rate(c, from, to) {           // days from..to inclusive, only posts already out
+  const ps = D.posts.filter(p => p.campaign === c.id && p.day >= from && p.day <= to && p.when <= D.now
+                                 && p.views !== null && p.views !== undefined);
+  const hit = ps.filter(p => p.views >= c.views_goal).length;
+  return {n: ps.length, hit, pct: ps.length ? Math.round(hit / ps.length * 100) : null, ps};
+}
+function renderHits() {
+  const end = D.today, start = add(end, -6), pStart = add(end, -13), pEnd = add(end, -7);
+  $("#hits").innerHTML = D.campaigns.map(c => {
+    const head = `<h3>${esc(c.name)} <span>${c.views_goal ? `goal ${nf(c.views_goal)} views` : ""}</span></h3>`;
+    if (!c.views_goal) return `<div class="hit">${head}<div class="setgoal">Set a views goal for ${esc(c.name)} in the overview above to see how many videos reach it.</div></div>`;
+    const now = rate(c, start, end), prev = rate(c, pStart, pEnd);
+    if (!now.n && !prev.n) return `<div class="hit">${head}<p class="muted">No views from the last two weeks yet${D.views_error ? " (views unavailable)" : ""}.</p></div>`;
+    let delta = "";
+    if (now.pct !== null && prev.pct !== null) {
+      const d = now.pct - prev.pct;
+      delta = `<span class="delta ${d > 0 ? "up" : d < 0 ? "down" : "flat"}">${d === 0 ? "Same as the week before" : `${d > 0 ? "+" : ""}${d} points vs the week before (${prev.pct}%)`}</span>`;
+    }
+    // six weekly bars, oldest first
+    const weeks = Array.from({length: 6}, (_, i) => {
+      const e = add(end, -7 * (5 - i)), s0 = add(e, -6);
+      const r = rate(c, s0, e);
+      return {r, label: parse(s0).toLocaleDateString(undefined, {day: "numeric", month: "short", timeZone: "UTC"}), cur: i === 5};
+    });
+    const spark = `<div class="spark" aria-label="Hit rate per week">${weeks.map(w =>
+      `<div title="${esc(`Week from ${w.label}: ${w.r.pct === null ? "no data" : w.r.pct + "% (" + w.r.hit + " of " + w.r.n + ")"}`)}"><b>${w.r.pct === null ? "" : w.r.pct + "%"}</b><i class="${w.cur ? "cur" : w.r.pct === null ? "" : "past"}" style="height:${w.r.pct === null ? 3 : Math.max(3, Math.round(w.r.pct * 0.56))}px"></i><span>${esc(w.label)}</span></div>`).join("")}</div>`;
+    // per account (only when the campaign has more than one)
+    const accs = [...new Set(now.ps.map(p => p.group))].sort();
+    const accHtml = accs.length > 1 ? `<div class="accs">${accs.map(a => {
+      const ps = now.ps.filter(p => p.group === a), h = ps.filter(p => p.views >= c.views_goal).length, pc = Math.round(h / ps.length * 100);
+      return `<div class="acc"><span>${esc(a)}</span><span class="track"><i style="width:${pc}%"></i></span><span class="n">${pc}%, ${h} of ${ps.length}</span></div>`;
+    }).join("")}</div>` : "";
+    return `<div class="hit">${head}
+      <div class="pct num">${now.pct === null ? "–" : now.pct + "%"}<small>${now.n ? `${now.hit} of ${now.n} videos` : "no views this week yet"}</small></div>
+      ${delta}${spark}${accHtml}</div>`;
+  }).join("");
+}
+
+function lastPostDay(cid) {
+  return D.posts.filter(p => p.campaign === cid).map(p => p.day).sort().at(-1);
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button.cell"); if (!b) return;
+  const c = D.campaigns.find(x => x.id === b.dataset.c), d = b.dataset.d;
+  const list = (D.byDay[c.id + "|" + d] || []).slice().sort((x, y) => x.when.localeCompare(y.when));
+  $("#dTitle").textContent = `${c.name}, ${fmtLong(d)}`;
+  $("#dMeta").textContent = `${list.length} of ${c.target} posts${d > D.today ? " planned" : d === D.today ? " today" : ""}.`;
+  $("#dList").innerHTML = list.map(p => {
+    const v = p.views === null || p.views === undefined ? (p.when > D.now ? "planned" : "–")
+      : `${nf(p.views)}${c.views_goal && p.views >= c.views_goal ? " ✓" : ""}`;
+    const cls = p.views === null || p.views === undefined || !c.views_goal ? "" : p.views >= c.views_goal ? "hit" : "low";
+    const ft = p.source ? `${p.file} (from ${p.source})` : p.file;
+    return `<div class="li"><span class="t num">${esc(p.time)}</span><span class="g">${esc(p.group)}</span><span class="f" title="${esc(ft)}">${esc(p.file)}</span><span class="v ${cls}">${v}</span></div>`;
+  }).join("");
+  $("#day").showModal();
+});
+$("#dClose").onclick = () => $("#day").close();
+
+// hover a day: posts, view goal, total views, best video
+const tipEl = $("#tip");
+function showTip(cell) {
+  const c = D.campaigns.find(x => x.id === cell.dataset.c), d = cell.dataset.d;
+  const list = D.byDay[c.id + "|" + d] || [];
+  const st = viewStats(c, list);
+  let h = `<b>${esc(c.name)}, ${esc(fmtShort(d))}</b><br>${list.length} of ${c.target} posts${d > D.today ? " planned" : ""}`;
+  const srcs = {};
+  list.forEach(p => { const k = p.source || ""; srcs[k] = (srcs[k] || 0) + 1; });
+  const named = Object.keys(srcs).filter(Boolean);
+  if (named.length) {
+    h += `<br><span class="muted">From folder:</span>` + named.map(k => `<br>📁 ${esc(k)}${named.length > 1 || srcs[""] ? ` (${srcs[k]})` : ""}`).join("");
+    if (srcs[""]) h += `<br><span class="muted">${srcs[""]} dropped without a folder</span>`;
+  }
+  if (st.done && st.withV) {
+    h += c.views_goal ? `<br><b>${st.hits} of ${st.withV}</b> hit the view goal (${nf(c.views_goal)})` : `<br><span class="muted">No view goal set</span>`;
+    h += `<br>${nf(st.total)} views in total`;
+    if (st.best) h += `<br><span class="muted">Best: ${esc(st.best.file)} (${nf(st.best.views)})</span>`;
+  } else if (st.done) {
+    h += `<br><span class="muted">${D.views_error ? "Views unavailable" : "No views from Zernio yet"}</span>`;
+  }
+  tipEl.innerHTML = h; tipEl.hidden = false;
+  const r = cell.getBoundingClientRect(), tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+  let x = r.left + r.width / 2 - tw / 2, y = r.top - th - 8;
+  if (y < 8) y = r.bottom + 8;
+  tipEl.style.left = Math.max(8, Math.min(innerWidth - tw - 8, x)) + "px"; tipEl.style.top = y + "px";
+}
+document.addEventListener("mouseover", e => { const c = e.target.closest && e.target.closest(".cell[data-c]"); if (c) showTip(c); });
+document.addEventListener("mouseout", e => { const c = e.target.closest && e.target.closest(".cell[data-c]"); if (c && !c.contains(e.relatedTarget)) tipEl.hidden = true; });
+document.addEventListener("focusin", e => { if (e.target.matches && e.target.matches(".cell[data-c]")) showTip(e.target); });
+document.addEventListener("focusout", e => { if (e.target.matches && e.target.matches(".cell[data-c]")) tipEl.hidden = true; });
+addEventListener("scroll", () => { tipEl.hidden = true; }, true);
+
+// views goal per campaign
+document.addEventListener("change", async e => {
+  const inp = e.target.closest && e.target.closest("input[data-goal]"); if (!inp) return;
+  await fetch("/api/views-goal", {method: "POST", body: JSON.stringify({c: inp.dataset.goal, goal: inp.value || 0})});
+  const c = D.campaigns.find(x => x.id === inp.dataset.goal); if (c) c.views_goal = Number(inp.value || 0);
+  render();
+});
+$("#day").addEventListener("click", e => { if (e.target === $("#day")) $("#day").close(); });
+$("#prev").onclick = () => { offset -= 7; render(); };
+$("#next").onclick = () => { offset += 7; render(); };
+$("#now").onclick = () => { offset = 0; render(); };
+addEventListener("focus", () => { if (!(document.activeElement && document.activeElement.matches("input[data-goal]"))) load(); });
+load();
+</script>
+<script src="/nav.js"></script>
+</body>
+</html>
