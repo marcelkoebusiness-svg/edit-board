@@ -284,6 +284,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .pickbtn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap;min-height:44px;padding:0 20px;border-radius:12px;font-weight:700}
 .empty .pickbtn{margin-top:14px}
+.oldnotes{margin-top:10px;color:var(--mid)}.oldnotes summary{cursor:pointer;font-size:14px}
 .ready{display:flex;align-items:center;gap:18px;justify-content:space-between;border:1px solid var(--go);background:var(--go-soft, var(--surface));border-radius:16px;padding:16px 20px;margin:0 0 16px}
 .ready p{margin:4px 0 0;color:var(--mid);font-size:14px;overflow-wrap:anywhere}
 .danger{color:#d92d20!important;border-color:rgba(217,45,32,.35)!important}
@@ -678,12 +679,27 @@ function render() {
     h += `<div id="waiting"></div>`;
   }
 
+  // "Good to know": a note shows for a day after it first appears, then tucks away (new or changed notes show again)
   if (others.length) {
-    h += `<section class="more"><h2>Good to know</h2><ul class="notes">${others.map(o => `<li>${esc(o.text)}</li>`).join("")}</ul></section>`;
+    const seen = notesSeen(), now = Date.now(), DAY = 864e5;
+    const key = o => CID + "|" + o.text;
+    others.forEach(o => { if (!seen[key(o)]) seen[key(o)] = now; });
+    saveSeen(seen, others.map(key));
+    const fresh = others.filter(o => now - seen[key(o)] < DAY), old = others.filter(o => now - seen[key(o)] >= DAY);
+    h += `<section class="more"><h2>Good to know</h2>
+      ${fresh.length ? `<ul class="notes">${fresh.map(o => `<li>${esc(o.text)}</li>`).join("")}</ul>` : `<p class="hint" style="margin:0">No new notes today.</p>`}
+      ${old.length ? `<details class="oldnotes"><summary>${old.length} older ${old.length === 1 ? "note" : "notes"}</summary><ul class="notes">${old.map(o => `<li>${esc(o.text)}</li>`).join("")}</ul></details>` : ""}</section>`;
   }
 
   $("#main").innerHTML = h;
   if (!posting) setBar();
+}
+
+function notesSeen() { try { return JSON.parse(localStorage.getItem("poster.notesSeen") || "{}"); } catch (e) { return {}; } }
+function saveSeen(seen, current) {
+  // forget notes of this campaign that no longer show, so they count as new if they ever come back
+  for (const k of Object.keys(seen)) if (k.startsWith(CID + "|") && !current.includes(k)) delete seen[k];
+  try { localStorage.setItem("poster.notesSeen", JSON.stringify(seen)); } catch (e) {}
 }
 
 function slotTime(s) {
