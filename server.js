@@ -50,6 +50,18 @@ const check = (pw, stored) => {
 };
 const newId = () => crypto.randomBytes(9).toString("base64url");
 
+// first start: the campaigns from the old board, so tickets can be made straight away
+async function seedCampaigns() {
+  const p = await db();
+  const r = await p.query("SELECT COUNT(*) AS n FROM docs WHERE coll = 'campaigns'");
+  if (Number(r.rows[0].n) > 0) return;
+  const list = [["airlearn", "Airlearn"], ["openart", "OpenArt"], ["manus", "Manus"], ["teamily", "Teamily"]];
+  for (const [i, [id, name]] of list.entries())
+    await p.query("INSERT INTO docs (coll, id, data, rev, deleted) VALUES ('campaigns', $1, $2, $3, FALSE)",
+      [id, JSON.stringify({ name, notion: "", notes: "", checklist: "", order: i + 1 }), nextRev()]);
+  console.log("Added the starting campaigns");
+}
+
 async function ensureOwner() {
   const { OWNER_EMAIL: email, OWNER_PASSWORD: pw } = process.env;
   if (!email || !pw) { console.warn("OWNER_EMAIL / OWNER_PASSWORD not set: nobody can log in yet."); return; }
@@ -249,6 +261,6 @@ app.use(express.static(path.join(__dirname, "public"), { index: "index.html", ma
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: "Something went wrong on the server." }); });
 
 (async () => {
-  await db(); await ensureOwner();
+  await db(); await ensureOwner(); await seedCampaigns();
   app.listen(PORT, () => console.log(`Edit board running on port ${PORT}`));
 })().catch(e => { console.error(e); process.exit(1); });
