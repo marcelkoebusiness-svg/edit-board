@@ -25,16 +25,29 @@ p{margin:0;color:var(--mid)}.ok{color:var(--ok)}.bad{color:var(--stop)}
 <script>
 {
 const $ = s => document.querySelector(s);
-function send(f) {
+async function send(f) {
   if (!f) return;
-  $("#bar").hidden = false; $("#msg").className = ""; $("#msg").textContent = "Uploading " + f.name + "…";
-  const x = new XMLHttpRequest(); x.open("PUT", "/api/import");
-  x.upload.onprogress = e => { $("#bar i").style.width = Math.round(e.loaded / e.total * 100) + "%"; };
-  x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {}
-    if (x.status === 200 && j.ok) { $("#msg").className = "ok"; $("#msg").textContent = `Done: ${j.files} files moved over. Opening your Poster…`; setTimeout(() => location.href = "/", 2000); }
-    else { $("#msg").className = "bad"; $("#msg").textContent = j.error || "Something went wrong. Try again."; } };
-  x.onerror = () => { $("#msg").className = "bad"; $("#msg").textContent = "The upload stopped. Check your internet and try again."; };
-  x.send(f);
+  const PIECE = 8 * 1024 * 1024, n = Math.ceil(f.size / PIECE), id = Math.random().toString(36).slice(2, 12);
+  $("#bar").hidden = false; $("#msg").className = ""; $("#msg").textContent = "Uploading " + f.name + "… keep this page open";
+  try {
+    for (let i = 0; i < n; i++) {
+      let ok = false;
+      for (let tries = 0; tries < 4 && !ok; tries++) {
+        try {
+          const r = await fetch(`/api/import-part?id=${id}&i=${i}`, {method: "PUT", body: f.slice(i * PIECE, Math.min(f.size, (i + 1) * PIECE))});
+          ok = r.ok; if (!ok && r.status < 500) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "Upload refused"); }
+        } catch (e) { if (tries === 3) throw e; await new Promise(r => setTimeout(r, 2000 * (tries + 1))); }
+      }
+      $("#bar i").style.width = Math.round((i + 1) / n * 100) + "%";
+      $("#msg").textContent = `Uploading… ${Math.round((i + 1) / n * 100)}%  (keep this page open)`;
+    }
+    $("#msg").textContent = "Unpacking…";
+    const r = await fetch("/api/import-finish", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id, size: f.size})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || "Unpacking failed");
+    $("#msg").className = "ok"; $("#msg").textContent = `Done: ${j.files} files moved over. Opening your Poster…`;
+    setTimeout(() => location.href = "/", 2000);
+  } catch (e) { $("#msg").className = "bad"; $("#msg").textContent = (e.message || "Something went wrong") + ". Try again."; }
 }
 $("#file").onchange = e => send(e.target.files[0]);
 document.addEventListener("dragover", e => { e.preventDefault(); $("#drop").classList.add("over"); });

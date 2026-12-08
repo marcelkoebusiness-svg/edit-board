@@ -540,9 +540,11 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if not self._gate(u):
             return
-        if u.path == "/api/import":
+        if u.path == "/api/import-part":
+            qs = parse_qs(u.query)
             try:
-                return self._json(import_backup(self.rfile, int(self.headers.get("Content-Length") or 0)))
+                return self._json(import_part(qs.get("id", [""])[0], int(qs.get("i", ["0"])[0]), self.rfile,
+                                              int(self.headers.get("Content-Length") or 0)))
             except ValueError as e:
                 return self._json({"error": str(e)}, 400)
         qs = parse_qs(u.query)
@@ -590,6 +592,12 @@ class Handler(BaseHTTPRequestHandler):
             body = self._body()
             cid = valid(body.get("c"))
             inbox, posted = campaigns.folders(cid)
+            if u.path == "/api/import-finish":
+                try:
+                    self._json(import_finish(body.get("id"), body.get("size")))
+                except ValueError as e:
+                    self._json({"error": str(e)}, 400)
+                return
             if u.path == "/api/story-save":
                 try:
                     self._json({"story": stories.update(body.get("id"), body)})
@@ -713,25 +721,51 @@ IMPORT_OK = re.compile(r"^(settings\.json|zernio_key\.txt|editboard_token\.txt|a
                        r"|1 - Drop videos and script here/[^/]+|Campaigns/[^/]+/1 - Drop videos here/[^/]+|Stories/.+)$")
 
 
-def import_backup(stream, length):
-    """Restores the Mac backup (a .zip) onto the online disk. Only the Poster's own files are taken."""
-    import tempfile
-    import zipfile
+def _import_path(uid):
+    if not re.fullmatch(r"[a-z0-9]{6,32}", uid or ""):
+        raise ValueError("Bad upload id.")
+    return os.path.join(engine.ROOT, "app", f"import-{uid}.zip")
+
+
+def import_part(uid, index, stream, length):
+    """One piece of the backup (pieces arrive in order; a repeated piece overwrites its own spot)."""
     if not engine.ONLINE:
         raise ValueError("Importing is only for the online Poster.")
-    if length <= 0 or length > 8 * 1024 ** 3:
-        raise ValueError("That file is empty or too big.")
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
+    if length <= 0 or length > 32 * 1024 * 1024:
+        raise ValueError("Piece too big.")
+    p = _import_path(uid)
+    data = stream.read(length)
+    if index == 0 and os.path.exists(p):
+        os.remove(p)
+    with open(p, "r+b" if os.path.exists(p) else "wb") as f:
+        f.seek(index * IMPORT_PIECE)
+        f.write(data)
+        f.truncate(index * IMPORT_PIECE + len(data))
+    return {"ok": True, "have": os.path.getsize(p)}
+
+
+IMPORT_PIECE = 8 * 1024 * 1024
+
+
+def import_finish(uid, size):
+    p = _import_path(uid)
+    if not os.path.exists(p) or os.path.getsize(p) != int(size or -1):
+        raise ValueError("Part of the file is missing. Try again.")
     try:
-        left = length
-        while left > 0:
-            chunk = stream.read(min(left, 1024 * 1024))
-            if not chunk:
-                break
-            tmp.write(chunk); left -= len(chunk)
-        tmp.close()
+        return import_backup_file(p)
+    finally:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+
+
+def import_backup_file(path):
+    """Restores the Mac backup (a .zip) onto the online disk. Only the Poster's own files are taken."""
+    import zipfile
+    try:
         n = 0
-        with zipfile.ZipFile(tmp.name) as z:
+        with zipfile.ZipFile(path) as z:
             for info in z.infolist():
                 name = info.filename.replace("\\", "/").lstrip("/")
                 name = name.split("/", 1)[1] if name.startswith("Airlearn Poster/") else name
@@ -746,11 +780,6 @@ def import_backup(stream, length):
         return {"ok": True, "files": n}
     except zipfile.BadZipFile:
         raise ValueError("That isn't a valid backup .zip.")
-    finally:
-        try:
-            os.remove(tmp.name)
-        except OSError:
-            pass
 
 
 def cleanup_loop():
