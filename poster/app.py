@@ -735,8 +735,14 @@ def import_part(uid, index, stream, length):
         raise ValueError("Piece too big.")
     p = _import_path(uid)
     data = stream.read(length)
-    if index == 0 and os.path.exists(p):
-        os.remove(p)
+    if index == 0:                  # a new upload: clear half-finished ones from earlier tries
+        d = os.path.join(engine.ROOT, "app")
+        for f in os.listdir(d):
+            if f.startswith("import-") and f.endswith(".zip"):
+                try:
+                    os.remove(os.path.join(d, f))
+                except OSError:
+                    pass
     with open(p, "r+b" if os.path.exists(p) else "wb") as f:
         f.seek(index * IMPORT_PIECE)
         f.write(data)
