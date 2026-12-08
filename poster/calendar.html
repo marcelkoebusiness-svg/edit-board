@@ -54,6 +54,12 @@ section > p.lead { color: var(--mid); margin: 0 0 16px; }
 .run .big { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.05; }
 .run .big small { font-size: 15px; font-weight: 500; color: var(--mid); letter-spacing: 0; }
 .run p { margin: 0; color: var(--mid); font-size: 14px; }
+.run .when { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; }
+.run .when small { display: block; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--mid); margin-bottom: 2px; }
+.run.r-ok .when { color: var(--go); } .run.r-soon .when { color: var(--warn); } .run.r-now .when { color: var(--stop); }
+.rbar { height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--mid) 18%, transparent); display: flex; overflow: hidden; margin: 4px 0 2px; }
+.rbar i { display: block; height: 100%; } .rbar .s { background: var(--go); } .rbar .e { background: color-mix(in srgb, var(--go) 45%, #3b82f6); opacity: .75; }
+.rps { display: flex; flex-wrap: wrap; gap: 6px; } .rp { font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; color: var(--mid); } .rp b { color: var(--ink, inherit); }
 .badge { justify-self: start; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
 .badge.ok { background: var(--go-soft); color: var(--go); }
 .badge.soon { background: var(--warn-soft); color: var(--warn); }
@@ -299,19 +305,17 @@ function renderStatus() {
 function renderRunway() {
   $("#runway").innerHTML = D.campaigns.map(c => {
     const r = runway(c), k = c.coming || {}, target = Math.max(1, c.target || 1);
-    const atEditor = (k.editing || 0) + (k.review || 0) + (k.ready || 0), coming = atEditor + (k.poster || 0);
     const planned = r.last ? Math.max(0, r.left) : 0;
-    // days the scheduled posts cover + days the videos still coming will cover
-    const extra = Math.floor(coming / target), total = planned + extra;
-    const filmBy = add(D.today, Math.max(0, total - 2));
-    const badge = total <= 0 ? `<span class="badge now">Record now</span>`
-      : total <= 2 ? `<span class="badge soon">Record soon</span>` : `<span class="badge ok">On track · film by ${fmtShort(filmBy)}</span>`;
-    const big = total <= 0 ? `Nothing left` : `${total === 1 ? "1 day" : total + " days"} <small>of posts left</small>`;
-    const parts = [];
-    parts.push(r.last ? `${planned === 1 ? "1 day" : planned + " days"} scheduled (through ${fmtShort(r.last)})` : "nothing scheduled");
-    const sub = [k.editing ? `${k.editing} with the editor` : "", k.review ? `${k.review} for review` : "", k.ready ? `${k.ready} approved` : "", k.poster ? `${k.poster} in Posting, not scheduled` : ""].filter(Boolean);
-    if (coming) parts.push(`+ ${coming} ${coming === 1 ? "video" : "videos"} coming (${sub.join(", ")}) ≈ ${extra === 1 ? "1 more day" : extra + " more days"}`);
-    return `<div class="run"><h3>${esc(c.name)} <span>${c.target} a day</span></h3><div class="big num">${big}</div><p>${parts.join("<br>")}</p>${badge}</div>`;
+    const edit = (k.editing || 0) + (k.review || 0) + (k.ready || 0), post = k.poster || 0;
+    const dEdit = (edit + post) / target, total = Math.floor(planned + dEdit);
+    const state = total <= 0 ? "now" : total <= 2 ? "soon" : "ok";
+    const when = state === "now" ? "Film now" : state === "soon" ? "Film soon" : fmtShort(add(D.today, total - 2));
+    const span = Math.max(14, planned + dEdit), pct = x => Math.min(100, 100 * x / span);
+    const pill = (icon, n, t) => n ? `<span class="rp" title="${t}">${icon} <b>${n}</b></span>` : "";
+    return `<div class="run r-${state}"><h3>${esc(c.name)} <span>${total} ${total === 1 ? "day" : "days"} left</span></h3>
+      <div class="when"><small>${state === "ok" ? "Film by" : ""}</small>${esc(when)}</div>
+      <div class="rbar" title="${planned} scheduled days + ${Math.round(dEdit * 10) / 10} days coming"><i class="s" style="width:${pct(planned)}%"></i><i class="e" style="width:${pct(dEdit)}%"></i></div>
+      <div class="rps">${pill("📅", planned ? planned + "d" : 0, "Days scheduled")}${pill("✂️", k.editing, "With the editor")}${pill("👀", k.review, "Waiting for your review")}${pill("✅", k.ready, "Approved, not in Posting yet")}${pill("📥", post, "In Posting, not scheduled yet")}${!planned && !edit && !post ? `<span class="rp">nothing coming</span>` : ""}</div></div>`;
   }).join("");
 }
 function render() {
