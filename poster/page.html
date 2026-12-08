@@ -282,6 +282,8 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
   .two { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.pickbtn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap;min-height:44px;padding:0 20px;border-radius:12px;font-weight:700}
+.empty .pickbtn{margin-top:14px}
 .ready{display:flex;align-items:center;gap:18px;justify-content:space-between;border:1px solid var(--go);background:var(--go-soft, var(--surface));border-radius:16px;padding:16px 20px;margin:0 0 16px}
 .ready p{margin:4px 0 0;color:var(--mid);font-size:14px;overflow-wrap:anywhere}
 .danger{color:#d92d20!important;border-color:rgba(217,45,32,.35)!important}
@@ -585,7 +587,7 @@ function render() {
     <span>${isCap() && S.split ? `<b>Drag both versions of each ${esc(S.brand)} video onto this page.</b> Name them like "hook 1 captions" (goes to Instagram) and "hook 1 clean" (goes to TikTok). They're paired by name and posted at the same time.`
       : isCap() ? `<b>Drag the ${esc(S.brand)} videos (or a whole folder) anywhere onto this page.</b> File names don't matter. Each video gets a caption from the box below.`
       : `<b>Drag videos (or a whole folder of them) anywhere onto this page.</b> Name every video after its code, like air47621. Extra takes can have the same code: the app numbers the takes itself.`}</span>
-    <button class="ghost" data-act="folder">Open folder</button></div>`;
+    <label class="primary pickbtn">Choose videos<input type="file" multiple accept="video/*,.mov,.mp4,.m4v,.docx,.pdf,.txt" data-pick hidden></label><button class="ghost" data-act="folder">Open folder</button></div>`;
   if (isCap()) {
     const n = S.captions_count;
     h += `<section class="capbox">
@@ -607,7 +609,8 @@ function render() {
     h += `<div class="empty" id="schedule">
       <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
       <h2>Nothing to post yet</h2>
-      <p>${isCap() ? `Drop the ${esc(S.brand)} videos here. They're spread over the days at ${S.posts_per_day} a day, each with a caption from the box below.` : S.scripts.length ? "The scripts are in. Drop the edited videos here and they'll line up by account and time." : "Drop today's scripts doc and the edited videos here to build the schedule."}</p></div>`;
+      <p>${isCap() ? `Drop the ${esc(S.brand)} videos here. They're spread over the days at ${S.posts_per_day} a day, each with a caption from the box below.` : S.scripts.length ? "The scripts are in. Drop the edited videos here and they'll line up by account and time." : "Drop today's scripts doc and the edited videos here to build the schedule."}</p>
+      <label class="primary pickbtn">Choose videos<input type="file" multiple accept="video/*,.mov,.mp4,.m4v,.docx,.pdf,.txt" data-pick hidden></label></div>`;
   } else if (isCap() && S.group_info.length === 1) {
     const g = S.group_info[0];
     h += `<div id="schedule"><div class="colhead" style="margin-bottom:14px"><h3>${esc(g.name)}</h3>
@@ -937,6 +940,17 @@ addEventListener("drop", async e => {
   files = files.filter(f => !f.name.startsWith("."));
   if (entries.some(en => en.isDirectory)) files = files.filter(usable);   // in a folder, other files are ignored
   if (!files.length) { toast("No videos found in that folder"); return; }
+  addFiles(files, target);
+});
+// the "Choose videos" button: same as dropping them
+document.addEventListener("change", e => {
+  if (e.target.matches && e.target.matches("[data-pick]")) {
+    const files = [...e.target.files].filter(f => !f.name.startsWith("."));
+    e.target.value = "";
+    if (files.length) addFiles(files, CID);
+  }
+});
+async function addFiles(files, target) {
   let ok = 0; const bad = [];
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
@@ -947,7 +961,7 @@ addEventListener("drop", async e => {
   }
   toast(bad.length ? bad[0] : `Added ${ok} ${ok === 1 ? "file" : "files"} to ${S.brand}`);
   load();
-});
+}
 
 // ---------- settings ----------
 async function openSettings() {
