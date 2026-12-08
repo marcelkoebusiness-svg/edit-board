@@ -86,7 +86,9 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .big{border:2px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px;background:var(--card)}
 .big.red{border:3px solid #d92d20}.big.blk{border:3px solid var(--ink)}.big.coach{border:3px solid #5865f2}
 .big .row1{display:flex;gap:16px;align-items:center}
-.thumb{width:64px;height:112px;border-radius:12px;background:#1d2a3a;flex:none;display:grid;place-items:center;text-decoration:none}
+.thumb{width:64px;height:112px;border-radius:12px;background:#1d2a3a;flex:none;display:grid;place-items:center;text-decoration:none;position:relative;overflow:hidden}
+.thumb video,.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.thumb .play{position:relative;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 .big .nm{font-size:20px;font-weight:700;overflow-wrap:anywhere}
 .lbl{font-weight:700;border-radius:8px;padding:6px 10px;align-self:flex-start;font-size:15px}
 .lbl.red{background:#d92d20;color:#fff}.lbl.blk{background:var(--ink);color:var(--bg)}.lbl.grey{background:var(--soft)}
@@ -353,7 +355,8 @@ function render() {
   if (showAll) { renderFull(); return; }
   const all = live();
   const left = v => { const d = new Date(v.due).getTime() - Date.now(); return d >= 0 ? `${ago(d)} left` : `${ago(-d)} late`; };
-  const thumb = v => safeUrl(v.link) ? `<a class="thumb" href="${esc(safeUrl(v.link))}" target="_blank" rel="noopener" aria-label="Watch ${esc(v.name)}"><svg width="22" height="22" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>` : `<span class="thumb" aria-hidden="true"></span>`;
+  const thumb = v => { const u = previewOf(v);
+    return u ? `<a class="thumb" href="${esc(u)}" target="_blank" rel="noopener" aria-label="Watch ${esc(v.name)}">${frame(u)}<svg class="play" width="20" height="20" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>` : `<span class="thumb" aria-hidden="true"></span>`; };
   let mine, html;
   if (R) {
     const review = all.filter(v => v.status === "review").sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || (a.sentAt || "").localeCompare(b.sentAt || ""));
@@ -376,7 +379,7 @@ function render() {
       const fix = v.status === "revision" ? (v.history || []).filter(h => h.kind === "revision").at(-1) : null;
       const cls = fix ? "red" : v.priority ? "blk" : "";
       const lab = fix ? `<span class="lbl red">FIX: ${esc(fix.text.slice(0, 60))}${fix.text.length > 60 ? "…" : ""}</span>` : v.priority ? `<span class="lbl blk">DO THIS FIRST</span>` : `<span class="lbl grey">NEW</span>`;
-      return `<div class="big ${cls}"><div class="row1"><span class="thumb" aria-hidden="true"></span><div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+      return `<div class="big ${cls}"><div class="row1">${thumb(v)}<div style="display:flex;flex-direction:column;gap:8px;min-width:0">
         <span class="nm">${esc(v.name)}</span>${lab}<span class="tl ${isLate(v) ? "late" : ""}">${esc(campName(v.campaign))} · ${esc(left(v))}</span></div>
         <button type="button" class="bopen" data-open="${esc(v.id)}">Open</button></div></div>`;
     }).join("");
@@ -734,6 +737,20 @@ async function archiveBatch(key) {
   catch (e) { toast("Couldn't clear it."); }
 }
 
+// ---------- previews: the first frame of the video ----------
+function previewOf(v) {
+  if (safeUrl(v.link)) return safeUrl(v.link);
+  const t = tickets[v.ticketId]; if (!t) return "";
+  const c = (t.clips || []).find(x => x.id === v.hookClip);
+  return c ? safeUrl(c.url) : "";
+}
+function frame(u, mime) {
+  if (!u) return "";
+  if (/^image\//.test(mime || "") || /\.(jpe?g|png|webp|gif|heic)$/i.test(u)) return `<img src="${esc(u)}" alt="" loading="lazy">`;
+  if (!u.startsWith(location.origin + "/f/")) return "";
+  return `<video src="${esc(u)}#t=0.5" muted playsinline preload="metadata" tabindex="-1"></video>`;
+}
+
 // ---------- login ----------
 window.__login = () => {
   document.querySelector("main").innerHTML = `<form class="login" id="loginForm">
@@ -900,7 +917,7 @@ function drawTicketNow() {
     ${(r.savedClips || []).length ? `<div class="saved"><b>Saved clips (used again automatically)</b>${r.savedClips.map((c, k) => `<span class="schip">${esc((TAGS.find(t => t[0] === c.tag) || [, c.tag])[1])}: ${esc(c.name)} <button type="button" class="linkish" data-tsdel="${ri}|${k}" aria-label="Remove ${esc(c.name)}">remove</button></span>`).join("")}</div>` : ""}
     <label class="check"><input type="checkbox" data-tsave="${ri}" ${r.save ? "checked" : ""}> ${r.fromFormat ? `Update “${esc(r.name)}” with these settings` : "Save as a format for next time"}</label>
   </section>`).join("");
-  const clipTag = (c, i) => `<div class="tclip"><a class="thumb" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener" aria-label="Watch ${esc(c.name)}"><svg width="18" height="18" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>
+  const clipTag = (c, i) => `<div class="tclip"><a class="thumb" href="${esc(safeUrl(c.url) || "#")}" target="_blank" rel="noopener" aria-label="Watch ${esc(c.name)}">${c.up >= 1 || c.key ? frame(safeUrl(c.url), c.mime) : ""}<svg class="play" width="20" height="20" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>
       <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1"><span class="cname">#${i + 1} ${esc(c.name)}</span>
       ${c.up < 1 ? `<span class="prog"><i data-clipprog="${esc(c.id)}" style="width:${Math.round((c.up || 0) * 100)}%"></i></span>` : ""}${c.err ? `<span class="tneed">${esc(c.err)} <button type="button" class="linkish" data-retry="${i}">Try again</button></span>` : ""}
       <select class="tsel tag" data-ci="${i}" data-k="tag"><option value="">Tag this clip…</option>${TAGS.map(([v, l, d]) => `<option value="${v}" ${c.tag === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
