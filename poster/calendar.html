@@ -58,8 +58,8 @@ section > p.lead { color: var(--mid); margin: 0 0 16px; }
 .run .when small { display: block; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--mid); margin-bottom: 2px; }
 .run.r-ok .when { color: var(--go); } .run.r-soon .when { color: var(--warn); } .run.r-now .when { color: var(--stop); }
 .rbar { height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--mid) 18%, transparent); display: flex; overflow: hidden; margin: 4px 0 2px; }
-.rbar i { display: block; height: 100%; } .rbar .s { background: var(--go); } .rbar .e { background: color-mix(in srgb, var(--go) 45%, #3b82f6); opacity: .75; }
-.rps { display: flex; flex-wrap: wrap; gap: 6px; } .rp { font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; color: var(--mid); } .rp b { color: var(--ink, inherit); }
+.rbar i { display: block; height: 100%; } .s { background: var(--go); } .p { background: color-mix(in srgb, var(--go) 70%, #3b82f6); } .a { background: color-mix(in srgb, var(--go) 45%, #3b82f6); } .v { background: #8b5cf6; } .e { background: #94a3b8; }
+.rps { display: flex; flex-wrap: wrap; gap: 4px 12px; } .rp { font-size: 13px; color: var(--mid); display: inline-flex; align-items: center; gap: 5px; } .rp i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; } .rp b { color: var(--ink, inherit); font-weight: 700; }
 .badge { justify-self: start; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
 .badge.ok { background: var(--go-soft); color: var(--go); }
 .badge.soon { background: var(--warn-soft); color: var(--warn); }
@@ -311,11 +311,13 @@ function renderRunway() {
     const state = total <= 0 ? "now" : total <= 2 ? "soon" : "ok";
     const when = state === "now" ? "Film now" : state === "soon" ? "Film soon" : fmtShort(add(D.today, total - 2));
     const span = Math.max(14, planned + dEdit), pct = x => Math.min(100, 100 * x / span);
-    const pill = (icon, n, t) => n ? `<span class="rp" title="${t}">${icon} <b>${n}</b></span>` : "";
+    // bar pieces in the order they'll be posted: [class, days, count, label]
+    const segs = [["s", planned, planned, planned === 1 ? "day scheduled" : "days scheduled"], ["p", post / target, post, "in Posting"],
+      ["a", (k.ready || 0) / target, k.ready || 0, "approved"], ["v", (k.review || 0) / target, k.review || 0, "to review"], ["e", (k.editing || 0) / target, k.editing || 0, "editing"]];
     return `<div class="run r-${state}"><h3>${esc(c.name)} <span>${total} ${total === 1 ? "day" : "days"} left</span></h3>
       <div class="when"><small>${state === "ok" ? "Film by" : ""}</small>${esc(when)}</div>
-      <div class="rbar" title="${planned} scheduled days + ${Math.round(dEdit * 10) / 10} days coming"><i class="s" style="width:${pct(planned)}%"></i><i class="e" style="width:${pct(dEdit)}%"></i></div>
-      <div class="rps">${pill("📅", planned ? planned + "d" : 0, "Days scheduled")}${pill("✂️", k.editing, "With the editor")}${pill("👀", k.review, "Waiting for your review")}${pill("✅", k.ready, "Approved, not in Posting yet")}${pill("📥", post, "In Posting, not scheduled yet")}${!planned && !edit && !post ? `<span class="rp">nothing coming</span>` : ""}</div></div>`;
+      <div class="rbar" title="How many days of posts you have">${segs.map(([cl, d]) => d ? `<i class="${cl}" style="width:${pct(d)}%"></i>` : "").join("")}</div>
+      <div class="rps">${segs.map(([cl, d, n, t]) => n ? `<span class="rp"><i class="${cl}"></i><b>${n}</b> ${t}</span>` : "").join("") || `<span class="rp">nothing coming</span>`}</div></div>`;
   }).join("");
 }
 function render() {
