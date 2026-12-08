@@ -492,6 +492,18 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path in ("/calendar", "/calendar/"):
                 with open(os.path.join(HERE, "calendar.html"), encoding="utf-8") as f:
                     self._send(200, f.read(), "text/html; charset=utf-8")
+            elif u.path == "/api/views-check":
+                # what Zernio returns for the last few posts of one Zernio group (to see why views look wrong)
+                grp = q.get("group", "")
+                ids = [x for e in engine.load_log() if e.get("group") == grp
+                       for x in str(e.get("post_id") or "").split(",") if x and x != "?"][-4:]
+                out = []
+                for pid in ids:
+                    try:
+                        out.append(engine._call("GET", f"/analytics?postId={pid}", engine.load_key(), tries=1))
+                    except Exception as e:  # noqa
+                        out.append({"id": pid, "error": str(e)[:300]})
+                self._json({"ids": ids, "raw": out})
             elif u.path == "/api/calendar":
                 self._json(calendar_data(q.get("refresh") == "1"))
             elif u.path == "/api/campaigns":
