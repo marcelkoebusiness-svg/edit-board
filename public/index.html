@@ -84,6 +84,13 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .sw button{border:0;background:var(--bg);font-weight:700;padding:9px 14px;min-height:42px}
 .sw button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .turn{margin:0;font-size:clamp(30px,6vw,40px);font-weight:700;letter-spacing:-.02em;line-height:1.05}
+.gstrip{display:flex;gap:6px;flex:none;align-items:center}.gstrip .thumb{width:48px;height:84px}.more4{font-weight:700;color:var(--mid);padding:0 4px}
+.bno.ok2{background:#0b6b3a}
+.bshare{border:2px dashed var(--line);background:transparent;color:var(--ink);font-size:17px;font-weight:700;border-radius:16px;padding:14px;cursor:pointer}.bshare:hover{border-color:var(--ink)}
+.glist{display:flex;flex-direction:column;gap:8px}.grow{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:8px}.grow .thumb{width:40px;height:70px}.grow .gn{font-weight:700;font-size:16px;flex:1;min-width:0}.grow .lbl{font-size:12px;padding:4px 8px;align-self:center}.bopen.sm{font-size:15px;padding:10px 16px;min-height:0;border-radius:12px}.grow .vdel{margin-left:0;width:38px;height:38px}
+.pvid{width:100%;max-height:52vh;aspect-ratio:9/16;object-fit:contain;background:#000;border-radius:14px}
+.qbar{background:var(--go-soft);color:var(--go-text);border-radius:10px;padding:8px 12px;font-weight:700;font-size:14px}
+.linkish{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
 .big{border:2px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px;background:var(--card)}
 .bside{display:flex;gap:8px;align-items:center;margin-left:auto}.vdel{width:44px;height:44px;flex:none;border-radius:12px;border:1px solid var(--line);background:transparent;font-size:18px;cursor:pointer;opacity:.6;margin-left:auto}.vdel:hover{opacity:1;border-color:var(--bad);background:var(--bad-soft)}.bside .vdel{margin-left:0}
 .big.red{border:3px solid #d92d20}.big.blk{border:3px solid var(--ink)}.big.coach{border:3px solid #5865f2}
@@ -202,6 +209,14 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
   .lane.mine h2{color:var(--go-text)}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:3px;text-align:left;width:100%}
   .card .r{display:flex;flex-direction:column;gap:2px}
+  .grp{background:var(--card);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(20,30,50,.06);overflow:hidden}
+  .grp.late{border-color:var(--bad)}.grp.prio{border-color:var(--bad)}
+  .ghead{all:unset;cursor:pointer;padding:11px 13px;display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:start}
+  .ghead .pri{grid-column:1/-1}.ghead .r{display:flex;flex-direction:column;gap:2px;min-width:0}.ghead .r b{font-size:15px}.ghead .c{font-size:12px;color:var(--mid);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gcount{font-size:12px;font-weight:700;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 9px;align-self:start}
+  .ghead .t{font-size:13px;color:var(--mid)}.chev{justify-self:end;transition:transform .15s;color:var(--mid)}.grp.open .chev{transform:rotate(180deg)}
+  .gact{display:flex;gap:6px;padding:0 13px 11px}.gact button{flex:1;font-size:13px;padding:7px 8px}.gact .okb{border-color:#0f8a4a;color:#0f8a4a}
+  .gin{display:flex;flex-direction:column;gap:6px;padding:0 8px 8px;background:var(--soft);padding-top:8px;border-top:1px solid var(--line)}
   .lane .card{box-shadow:0 1px 2px rgba(20,30,50,.06)}
   .card b{font-weight:600;overflow-wrap:anywhere}
   .card b em{font-style:normal;font-weight:400;color:var(--mid)}
@@ -211,7 +226,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
   .card.late{border:1.5px solid var(--bad)}
   .card.late .t{color:var(--bad);font-weight:600}
   .card.hot{border:1.5px solid var(--go)}
-  .card .pri{font-size:12px;font-weight:700;color:#fff;background:var(--bad);border-radius:5px;padding:1px 6px;align-self:flex-start}
+  .card .pri,.ghead .pri{justify-self:start;font-size:12px;font-weight:700;color:#fff;background:var(--bad);border-radius:5px;padding:1px 6px;align-self:flex-start}
   .card.wait{opacity:.55}
   .card.prio{border:1.5px solid var(--bad)}
   .empty{color:var(--faint);font-size:14px;padding:6px 4px}
@@ -343,7 +358,7 @@ const safeUrl = u => { const t = String(u || "").trim(); return /^https:\/\//i.t
 const H = 3600e3, DAY = 24 * H;
 let db = null, me = {owner: false}, viewAsEditor = false;
 let camps = [], vids = [], pick = "all", openId = null, showList = null, expanded = {};
-let loaded = {c: false, v: false}, tickets = {}, formats = {};
+let loaded = {c: false, v: false}, tickets = {}, formats = {}, shares = {};
 
 const OPEN = ["todo", "editing", "review", "revision"];
 function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2400); }
@@ -369,6 +384,24 @@ const checklist = id => String(camp(id).checklist || "").split("\n").map(s => s.
 
 // ---------- render: simple "Your turn" view ----------
 let showAll = false;
+// ---------- batches: videos of the same campaign, batch and format belong together ----------
+let openGroups = new Set(), queue = [], queueTotal = 0;
+const gkey = v => v.kind === "demo" ? "demo|" + v.id : [v.campaign, v.batch || "", v.format || ""].join("|");
+function groupsOf(list) { const m = new Map(); list.forEach(v => { const k = gkey(v); if (!m.has(k)) m.set(k, []); m.get(k).push(v); }); return [...m].map(([k, l]) => ({k, l})); }
+const gTitle = l => `${campName(l[0].campaign)} · ${l[0].kind === "demo" ? "Demo: " + l[0].name : l[0].format || "No format"}`;
+const gSub = l => `${l[0].batch ? l[0].batch + " · " : ""}${l.length} ${l.length === 1 ? "video" : "videos"}`;
+function startQueue(ids) { queue = ids.slice(); queueTotal = ids.length; if (!queue.length) return; openId = queue[0]; fixOpen = false; renderPanel(); }
+async function shareLink(l) {
+  const ids = l.map(v => v.id).sort(), key = ids.join(",");
+  let sh = Object.entries(shares).find(([, d]) => (d.videos || []).slice().sort().join(",") === key);
+  let id = sh && sh[0];
+  if (!id) {
+    id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+    await db.doc("shares/" + id).set({videos: ids, title: `${campName(l[0].campaign)} · ${l[0].format || l[0].name}`, created: new Date().toISOString()});
+    shares[id] = {videos: ids};
+  }
+  return location.origin + "/s/" + id;
+}
 function render() {
   const R = reviewer();
   $("#sw").hidden = !me.owner;
@@ -388,12 +421,18 @@ function render() {
     const review = all.filter(v => v.status === "review").sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || (a.sentAt || "").localeCompare(b.sentAt || ""));
     const coach = all.filter(v => v.status === "coach").sort((a, b) => (a.approvedAt || "").localeCompare(b.approvedAt || ""));
     mine = review.length + coach.length;
-    html = review.map(v => `<div class="big blk"><div class="row1">${thumb(v)}<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
-        <span class="nm">${esc(v.name)}</span><b>Watch it. Is it good?</b><span class="tl">${esc(campName(v.campaign))}${v.round ? " · fixed version" : ""}</span></div>${me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : ""}</div>
-        <div class="two"><button type="button" class="bgo" data-quick="approve" data-id="${esc(v.id)}">Good</button><button type="button" class="bno" data-fix="${esc(v.id)}">Fix it</button></div></div>`).join("")
-      + coach.map(v => `<div class="big coach"><div class="row1">${thumb(v)}<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
-        <span class="nm">${esc(v.name)}</span><b>What did the coach say?</b><span class="tl">${esc(campName(v.campaign))}</span></div>${me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : ""}</div>
-        <div class="two"><button type="button" class="bgo" data-quick="coachok" data-id="${esc(v.id)}">Coach: good</button><button type="button" class="bno" data-fix="${esc(v.id)}" data-coach="1">Coach: fix it</button></div></div>`).join("");
+    const strip = l => `<span class="gstrip">${l.slice(0, 4).map(v => thumb(v)).join("")}${l.length > 4 ? `<span class="more4">+${l.length - 4}</span>` : ""}</span>`;
+    const delB = v => me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : "";
+    html = groupsOf(review).map(({k, l}) => l.length === 1 ? `<div class="big blk"><div class="row1">${thumb(l[0])}<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+        <span class="nm">${esc(l[0].name)}</span><b>Watch it. Is it good?</b><span class="tl">${esc(gTitle(l))}${l[0].round ? " · fixed version" : ""}</span></div>${delB(l[0])}</div>
+        <div class="two"><button type="button" class="bgo" data-quick="approve" data-id="${esc(l[0].id)}">Good</button><button type="button" class="bno" data-fix="${esc(l[0].id)}">Fix it</button></div></div>`
+      : `<div class="big blk"><div class="row1">${strip(l)}<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+        <span class="nm">${esc(gTitle(l))}</span><b>${l.length} videos to watch</b><span class="tl">${esc(l[0].batch || "")}</span></div></div>
+        <div class="two"><button type="button" class="bgo" data-revgrp="${esc(k)}">Watch them one by one</button><button type="button" class="bno ok2" data-allgood="${esc(k)}">All ${l.length} are good</button></div></div>`).join("")
+      + groupsOf(coach).map(({k, l}) => `<div class="big coach"><div class="row1">${l.length === 1 ? thumb(l[0]) : strip(l)}<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+        <span class="nm">${esc(l.length === 1 ? l[0].name : gTitle(l))}</span><b>Send to your campaign manager</b><span class="tl">${esc(l.length === 1 ? gTitle(l) : gSub(l))}</span></div>${l.length === 1 ? delB(l[0]) : ""}</div>
+        <button type="button" class="bshare" data-share="${esc(k)}">🔗 Copy the link for Discord</button>
+        <div class="two"><button type="button" class="bgo" data-coachall="${esc(k)}">Manager: ${l.length === 1 ? "good" : "all good"}</button><button type="button" class="bno" ${l.length === 1 ? `data-fix="${esc(l[0].id)}" data-coach="1"` : `data-coachgrp="${esc(k)}"`}>Manager: fix ${l.length === 1 ? "it" : "one"}</button></div></div>`).join("");
     const working = all.filter(v => ["todo", "editing", "revision"].includes(v.status)).length, ready = all.filter(v => v.status === "done").length;
     $("#quiet").innerHTML = `Editor is working on: ${working} · Ready to post: ${ready} ·
       ${coach.length ? `<button type="button" id="copyCoach">Copy links for Discord</button> ·` : ""} <button type="button" id="openAll">All videos and settings</button>`;
@@ -401,13 +440,21 @@ function render() {
     const work = all.filter(v => ["todo", "editing", "revision"].includes(v.status) && !blocker(v))
       .sort((a, b) => (b.status === "revision" ? 1 : 0) - (a.status === "revision" ? 1 : 0) || (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || a.due.localeCompare(b.due));
     mine = work.length;
-    html = work.map(v => {
+    const row = v => {
       const fix = v.status === "revision" ? (v.history || []).filter(h => h.kind === "revision").at(-1) : null;
-      const cls = fix ? "red" : v.priority ? "blk" : "";
       const lab = fix ? `<span class="lbl red">FIX: ${esc(fix.text.slice(0, 60))}${fix.text.length > 60 ? "…" : ""}</span>` : v.priority ? `<span class="lbl blk">DO THIS FIRST</span>` : `<span class="lbl grey">NEW</span>`;
-      return `<div class="big ${cls}"><div class="row1">${thumb(v)}<div style="display:flex;flex-direction:column;gap:8px;min-width:0">
-        <span class="nm">${esc(v.name)}</span>${lab}<span class="tl ${isLate(v) ? "late" : ""}">${esc(campName(v.campaign))} · ${esc(left(v))}</span></div>
-        <div class="bside">${me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : ""}<button type="button" class="bopen" data-open="${esc(v.id)}">Open</button></div></div></div>`;
+      return {fix, lab};
+    };
+    html = groupsOf(work).map(({k, l}) => {
+      if (l.length === 1) { const v = l[0], {fix, lab} = row(v);
+        return `<div class="big ${fix ? "red" : v.priority ? "blk" : ""}"><div class="row1">${thumb(v)}<div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+        <span class="nm">${esc(v.name)}</span>${lab}<span class="tl ${isLate(v) ? "late" : ""}">${esc(gTitle(l))} · ${esc(left(v))}</span></div>
+        <div class="bside">${me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : ""}<button type="button" class="bopen" data-open="${esc(v.id)}">Open</button></div></div></div>`; }
+      const anyFix = l.some(v => v.status === "revision"), anyPrio = l.some(v => v.priority), first = l.slice().sort((a, b) => a.due.localeCompare(b.due))[0];
+      return `<div class="big ${anyFix ? "red" : anyPrio ? "blk" : ""}"><div class="row1"><div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+        <span class="nm">${esc(gTitle(l))}</span><span class="tl ${isLate(first) ? "late" : ""}">${esc(gSub(l))} · ${esc(left(first))}</span></div></div>
+        <div class="glist">${l.map(v => { const {lab} = row(v); return `<div class="grow">${thumb(v)}<span class="gn">${esc(v.name)}</span>${lab}
+          ${me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : ""}<button type="button" class="bopen sm" data-open="${esc(v.id)}">Open</button></div>`; }).join("")}</div></div>`;
     }).join("");
     const waitingDemo = all.filter(v => ["todo", "editing", "revision"].includes(v.status) && blocker(v)).length;
     const waiting = all.filter(v => v.status === "review").length;
@@ -482,11 +529,23 @@ function renderFull() {
       ${last ? `<span class="q">${last.coach ? "Coach: " : ""}“${esc(last.text.slice(0, 90))}${last.text.length > 90 ? "…" : ""}”</span>` : ""}
       <span class="t">${esc(sub)}</span></button>`;
   };
+  const group = ({k, l}, kind) => {
+    if (l.length === 1) return card(l[0], kind);
+    const open = openGroups.has(kind + k), prio = l.some(v => v.priority), late = l.some(v => isLate(v) && !(kind === "todo" && blocker(v)));
+    const first = l.slice().sort((a, b) => (a.due || "").localeCompare(b.due || ""))[0];
+    const sub = kind === "review" ? `ready for review` : kind === "todo" && l.every(v => blocker(v)) ? `waiting for “${blocker(l[0]).name}”` : dueText(first);
+    return `<div class="grp ${open ? "open" : ""} ${late ? "late" : ""} ${prio && !late ? "prio" : ""}">
+      <button type="button" class="ghead" data-grp="${esc(kind + k)}" aria-expanded="${open}">${prio ? `<span class="pri">DO FIRST</span>` : ""}
+        <span class="r"><b>${esc(l[0].format || "No format")}</b><span class="c">${esc(campName(l[0].campaign))}${l[0].batch ? " · " + esc(l[0].batch) : ""}</span></span>
+        <span class="gcount">${l.length} videos</span><span class="t">${esc(sub)}</span><span class="chev" aria-hidden="true">▾</span></button>
+      ${kind === "review" && R ? `<div class="gact"><button type="button" class="ghost" data-revgrp="${esc(k)}">Watch one by one</button><button type="button" class="ghost okb" data-allgood="${esc(k)}">All good</button></div>` : ""}
+      ${open ? `<div class="gin">${l.map(v => card(v, kind)).join("")}</div>` : ""}</div>`;
+  };
   const lane = (key, title, list, mine, kind) => {
-    const max = expanded[key] ? 999 : 6;
+    const max = expanded[key] ? 999 : 6, gs = groupsOf(list);
     return `<section class="lane ${mine ? "mine" : ""}" aria-label="${esc(title)}"><h2>${esc(title)} <span>${list.length}</span></h2>
-      ${list.length ? list.slice(0, max).map(v => card(v, kind)).join("") : `<p class="empty">Nothing here.</p>`}
-      ${list.length > max ? `<button type="button" class="more" data-more="${key}">+ ${list.length - max} more</button>` : ""}</section>`;
+      ${gs.length ? gs.slice(0, max).map(g => group(g, kind)).join("") : `<p class="empty">Nothing here.</p>`}
+      ${gs.length > max ? `<button type="button" class="more" data-more="${key}">+ ${gs.length - max} more</button>` : ""}</section>`;
   };
   $("#lanes").innerHTML = lane("t", "To edit", todo, !R, "todo") + lane("r", R ? "Your review" : "Marcel's review", review, R, "review") + lane("v", "Revisions", rev, !R, "revision");
 
@@ -543,7 +602,7 @@ function renderPanelNow() {
     act = `<div class="box"><b>Your decision on v${v.version}</b>
       <label class="f">What should change? (only for a revision)<textarea id="noteIn" rows="3"></textarea></label>
       <label class="row" style="align-items:center;gap:8px"><input type="checkbox" id="toList" style="width:20px;height:20px"> Also add this to the ${esc(campName(v.campaign))} checklist</label>
-      <div class="row"><button type="button" class="go" data-act="approve">Approve, send to coach</button><button type="button" class="alt" data-act="revise">Send back for revision</button></div>
+      <div class="row"><button type="button" class="go" data-act="approve">Good</button><button type="button" class="alt" data-act="revise">Fix it (write what above)</button></div>
       <span class="hint">A revision goes back to the editor, due in 24 hours.</span></div>`;
   } else if (v.status === "review") {
     act = `<div class="box"><b>Waiting for Marcel</b><span class="hint">You'll see it under Revisions if something needs to change.</span></div>`;
@@ -568,6 +627,10 @@ function renderPanelNow() {
   $("#veil").className = "veil";
   $("#veil").innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(v.name)}">
     <div class="ph"><div><span class="hint">${esc(campName(v.campaign))}${v.batch ? " · " + esc(v.batch) : ""}${v.format ? " · " + esc(v.format) : ""}</span><h3>${esc(v.name)}</h3></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    ${queue.length && queue.includes(v.id) ? `<div class="qbar">Video ${queueTotal - queue.length + 1} of ${queueTotal}${queue.length > 1 ? ` · <button type="button" class="linkish" data-skip>skip to the next one</button>` : ""}</div>` : ""}
+    ${["review", "coach"].includes(v.status) && safeUrl(v.link) ? `<video class="pvid" src="${esc(safeUrl(v.link))}" controls playsinline ${queue.includes(v.id) ? "autoplay" : ""} preload="metadata"></video>` : ""}
+    ${v.status === "review" && R && safeUrl(v.link) ? `<div class="two"><button type="button" class="bgo" data-act="approve">Good</button><button type="button" class="bno" data-fix="${esc(v.id)}">Fix it</button></div>` : ""}
+    ${v.status === "coach" && me.owner && safeUrl(v.link) ? `<div class="two"><button type="button" class="bgo" data-act="coachok">Manager: good</button><button type="button" class="bno" data-fix="${esc(v.id)}" data-coach="1">Manager: fix it</button></div>` : ""}
     <div class="tags">${v.priority ? `<span class="tag r">Do first</span>` : ""}<span class="tag ${stat[1]}">${esc(stat[0])}</span>${v.version ? `<span class="tag">Version ${v.version}</span>` : ""}${isLate(v) ? `<span class="tag r">${esc(dueText(v))}</span>` : ""}</div>
     ${raw ? `<a class="file" href="${esc(raw)}" target="_blank" rel="noopener"><span>Raw files</span><span>↗</span></a>` : (v.kind === "demo" ? "" : `<span class="hint">No raw folder link on this video.</span>`)}
     ${(() => { const b = v.ticketId ? brief(v) : null; if (!b) return "";
@@ -602,7 +665,9 @@ function renderPanelNow() {
   </div>`;
   $("#veil").hidden = false;
 }
-function closePanel() { openId = null; fixOpen = false; T = null; $("#veil").hidden = true; $("#veil").innerHTML = ""; render(); }
+function closePanel(stop) {
+  if (queue.length) { queue = queue.filter(id => id !== openId); if (!stop && queue.length) { openId = queue[0]; fixOpen = false; T = null; renderPanel(); return; } queue = []; }
+  openId = null; fixOpen = false; T = null; $("#veil").hidden = true; $("#veil").innerHTML = ""; render(); }
 
 async function save(v, patch, entry) {
   const history = [...(v.history || [])];
@@ -617,8 +682,8 @@ async function addToChecklist(cid, text) {
   await db.doc("campaigns/" + cid).update({checklist: [...checklist(cid), line].join("\n")}).catch(() => {});
 }
 
-async function act(what) {
-  const v = vids.find(x => x.id === openId); if (!v) return;
+async function act(what, quiet) {
+  const v = vids.find(x => x.id === (quiet || openId)); if (!v) return;
   const note = ($("#noteIn")?.value || "").trim();
   const now = new Date().toISOString();
   if (what === "start") { await save(v, {status: "editing"}, {kind: "start", title: "Editor started"}); toast("Marked as editing"); }
@@ -638,10 +703,10 @@ async function act(what) {
     // videos that waited for this demo get their 24 hours from now
     for (const d of live().filter(x => x.demoId === v.id && x.status === "todo"))
       await db.doc("videos/" + d.id).update({due: new Date(Date.now() + DAY).toISOString()}).catch(() => {});
-    toast("Approved: now with your coach"); closePanel();
+    if (!quiet) { toast("Approved"); closePanel(); }
   }
   if (what === "toready") return;
-  if (what === "coachok") { await save(v, {status: "done", doneAt: now}, {kind: "approved", title: "Coach approved: ready to post"}); toast("Ready to post"); closePanel(); }
+  if (what === "coachok") { await save(v, {status: "done", doneAt: now}, {kind: "approved", title: "Coach approved: ready to post"}); if (!quiet) { toast("Ready to post"); closePanel(); } }
   if (what === "revise" || what === "coachno") {
     if (!note) { toast("Write what should change"); $("#noteIn").focus(); return; }
     const round = (v.round || 0) + 1, coach = what === "coachno";
@@ -1195,10 +1260,10 @@ function openFix(id, coach) {
 document.addEventListener("click", async e => {
   const dv = e.target.closest?.("[data-delv]");
   if (dv && me.owner) { const v = vids.find(x => x.id === dv.dataset.delv); if (v && confirm(`Delete “${v.name}” from the board?\n\nThis can't be undone.`)) { try { await db.doc("videos/" + v.id).delete(); toast("Deleted"); } catch { toast("Couldn't delete it. Try again."); } } return; }
-  if (e.target.id === "veil") { closePanel(); return; }
+  if (e.target.id === "veil") { closePanel(true); return; }
   const t = e.target.closest("button, [data-close]");
   if (!t) return;
-  if (t.dataset.close !== undefined) closePanel();
+  if (t.dataset.close !== undefined) closePanel(true);
   if (t.dataset.camp) { pick = t.dataset.camp; render(); }
   if (t.dataset.open) { openId = t.dataset.open; renderPanel(); }
   if (t.dataset.more) { expanded[t.dataset.more] = true; render(); }
@@ -1232,6 +1297,23 @@ document.addEventListener("click", async e => {
     openId = null; render();
   }
   if (t.dataset.fix) openFix(t.dataset.fix, !!t.dataset.coach);
+  if (t.dataset.grp) { openGroups.has(t.dataset.grp) ? openGroups.delete(t.dataset.grp) : openGroups.add(t.dataset.grp); render(); }
+  if (t.dataset.skip !== undefined) { const cur = openId; queue = queue.filter(id => id !== cur).concat(cur); queueTotal = queueTotal; openId = queue[0]; renderPanel(); }
+  const grpOf = (k, st) => live().filter(v => gkey(v) === k && v.status === st);
+  if (t.dataset.revgrp) startQueue(grpOf(t.dataset.revgrp, "review").map(v => v.id));
+  if (t.dataset.coachgrp) startQueue(grpOf(t.dataset.coachgrp, "coach").map(v => v.id));
+  if (t.dataset.allgood || t.dataset.coachall) {
+    const st = t.dataset.allgood ? "review" : "coach", l = grpOf(t.dataset.allgood || t.dataset.coachall, st);
+    if (l.length > 1 && !confirm(st === "review" ? `Approve all ${l.length} videos?` : `Your manager approved all ${l.length}? They go to Ready to post.`)) return;
+    t.disabled = true;
+    for (const v of l) await act(st === "review" ? "approve" : "coachok", v.id).catch(() => {});
+    toast(st === "review" ? `${l.length} approved` : `${l.length} ready to post`); render();
+  }
+  if (t.dataset.share) {
+    const l = grpOf(t.dataset.share, "coach").filter(v => safeUrl(v.link)); if (!l.length) { toast("No videos to share"); return; }
+    try { const u = await shareLink(l); try { await navigator.clipboard.writeText(u); toast("Link copied. Paste it in Discord"); } catch (_) { prompt("Copy this link", u); } }
+    catch (_) { toast("Couldn't make the link. Try again."); }
+  }
   if (t.id === "copyCoach") {
     const list = live().filter(v => v.status === "coach" && safeUrl(v.link));
     const text = list.map(v => `${campName(v.campaign)} · ${v.name}: ${v.link}`).join("\n");
@@ -1290,6 +1372,7 @@ render();
     if (!s.metadata.fromCache) done("c");
     if (!openId || !document.querySelector(".panel :focus")) render();
   }, () => { clearTimeout(timer); status("The board's data isn't available right now."); });
+  db.collection("shares").onSnapshot(s => { shares = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); }, () => {});
   db.collection("formats").onSnapshot(s => { formats = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (T && !document.activeElement?.matches?.(".tpanel input, .tpanel textarea")) drawTicket(); }, () => {});
   db.collection("tickets").onSnapshot(s => { tickets = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (openId && !panelBusy()) renderPanel(); }, () => {});
   db.collection("videos").onSnapshot(s => {

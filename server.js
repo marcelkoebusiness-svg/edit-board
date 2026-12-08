@@ -13,7 +13,7 @@ const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 
 const PORT = process.env.PORT || 3000;
 const PART = 16 * 1024 * 1024;                 // upload part size: 16 MB
-const COLLS = new Set(["campaigns", "videos", "tickets", "formats"]);
+const COLLS = new Set(["campaigns", "videos", "tickets", "formats", "shares"]);
 
 // ---------- database ----------
 let pool;
@@ -257,6 +257,71 @@ app.post("/api/poster/taken", posterAuth, async (req, res) => {
     await p.query("UPDATE docs SET data = $1, rev = $2 WHERE coll = 'videos' AND id = $3", [JSON.stringify(d), nextRev(), String(id)]);
   }
   res.json({ ok: true });
+});
+
+// ---------- share page for the campaign manager: no login, one long random link per batch ----------
+const archiver = require("archiver");
+const escH = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+async function shareData(token) {
+  if (!/^[a-f0-9]{32}$/.test(String(token))) return null;
+  const p = await db();
+  const sh = (await p.query("SELECT data FROM docs WHERE coll = 'shares' AND id = $1 AND deleted = FALSE", [token])).rows[0];
+  if (!sh) return null;
+  const s = JSON.parse(sh.data), out = [];
+  for (const id of s.videos || []) {
+    const r = (await p.query("SELECT data FROM docs WHERE coll = 'videos' AND id = $1 AND deleted = FALSE", [String(id)])).rows[0];
+    if (!r) continue;
+    const v = JSON.parse(r.data), m = String(v.link || "").match(/\/f\/(u\/.+)$/);
+    if (!m) continue;
+    const key = decodeURIComponent(m[1]);
+    const f = (await p.query("SELECT name FROM files WHERE key = $1", [key])).rows[0];
+    const ext = (String(f && f.name || "").match(/\.(mp4|mov|m4v|webm)$/i) || [".mp4"])[0].toLowerCase();
+    out.push({ id: String(id), key, name: String(v.name || "video"), file: safeName(String(v.name || "video")) + ext });
+  }
+  return { ...s, list: out };
+}
+app.get("/s/:token", needR2, async (req, res) => {
+  const s = await shareData(req.params.token);
+  if (!s) return res.status(404).send("This link doesn't exist (anymore).");
+  const n = s.list.length, day = new Date(s.created || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const base = "/s/" + req.params.token;
+  res.set("Cache-Control", "no-store").set("X-Robots-Tag", "noindex").type("html").send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${escH(s.title)} — ${n} ${n === 1 ? "video" : "videos"}</title>
+<style>*{box-sizing:border-box}body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;background:#f6f6f5;color:#111}
+main{max-width:1100px;margin:0 auto;padding:44px 24px 60px}.k{font-size:12px;letter-spacing:.14em;color:#777;text-transform:uppercase;margin:0 0 6px}
+h1{font-size:28px;margin:0 0 6px}.sub{color:#555;margin:0}.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:28px}
+.all{background:#111;color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:12px 18px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+.v{background:#fff;border:1px solid #e6e6e4;border-radius:14px;overflow:hidden}.v video{width:100%;aspect-ratio:9/16;background:#000;display:block;object-fit:contain}
+.f{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;gap:8px}.f span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f a{border:1px solid #ddd;border-radius:8px;padding:5px 9px;color:#111;text-decoration:none;font-size:14px}.foot{text-align:center;color:#999;font-size:12px;margin-top:40px}</style></head>
+<body><main><p class="k">Video handoff</p><div class="top"><div><h1>${escH(s.title)} — ${n} ${n === 1 ? "video" : "videos"}</h1>
+<p class="sub">shared by Marcel · ${escH(day)} · previews play right here, downloads are full quality</p></div>
+${n > 1 ? `<a class="all" href="${base}/all.zip">Download all (${n})</a>` : ""}</div>
+<div class="grid">${s.list.map((v, i) => `<div class="v"><video src="${base}/v/${i}" controls playsinline preload="metadata"></video>
+<div class="f"><span>${escH(v.name)}</span><a href="${base}/v/${i}?dl=1" aria-label="Download ${escH(v.name)}">↓</a></div></div>`).join("")}</div>
+${n ? "" : `<p class="sub">No videos in this link.</p>`}<p class="foot">Edit board</p></main></body></html>`);
+});
+app.get("/s/:token/v/:i", needR2, async (req, res) => {
+  const s = await shareData(req.params.token), v = s && s.list[Number(req.params.i)];
+  if (!v) return res.status(404).send("Not found");
+  const dl = req.query.dl ? `attachment; filename="${v.file}"` : undefined;
+  res.redirect(302, await getSignedUrl(r2, new GetObjectCommand({ Bucket: BUCKET, Key: v.key, ResponseContentDisposition: dl }), { expiresIn: 3 * 3600 }));
+});
+app.get("/s/:token/all.zip", needR2, async (req, res) => {
+  const s = await shareData(req.params.token);
+  if (!s || !s.list.length) return res.status(404).send("Not found");
+  res.set("Content-Type", "application/zip").set("Content-Disposition", `attachment; filename="${safeName(s.title).replace(/\s+/g, " ")}.zip"`);
+  const zip = archiver("zip", { store: true });
+  zip.on("error", e => { console.error(e); res.destroy(e); });
+  zip.pipe(res);
+  const used = new Set();
+  for (const v of s.list) {
+    let name = v.file, k = 2; while (used.has(name)) name = v.file.replace(/(\.\w+)$/, ` (${k++})$1`); used.add(name);
+    // one video at a time, so the downloads from R2 don't sit idle and time out
+    const obj = await r2.send(new GetObjectCommand({ Bucket: BUCKET, Key: v.key }));
+    await new Promise(ok => { zip.once("entry", ok); zip.append(obj.Body, { name }); });
+  }
+  zip.finalize();
 });
 
 app.use(express.static(path.join(__dirname, "public"), { index: "index.html", maxAge: 0 }));
