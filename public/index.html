@@ -104,7 +104,9 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .tpanel{width:min(980px,96vw)!important;max-height:94vh}
 .login{max-width:420px;margin:8vh auto;display:flex;flex-direction:column;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--cardshadow)}
 .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px dashed var(--line);border-radius:16px;padding:26px;text-align:center;cursor:pointer;background:var(--soft)}
-.drop b{font-size:18px}.drop span{color:var(--mid);font-size:14px}
+.drop b{font-size:18px}
+.refdrop{padding:18px}.refdrop b{font-size:16px}
+.tref>.tin,.tref>.refdrop{flex:none}.drop span{color:var(--mid);font-size:14px}
 .drop.over,.drop:hover{border-color:var(--go);background:var(--go-soft)}
 .prog{display:block;height:6px;border-radius:9px;background:var(--line);overflow:hidden;min-width:120px;flex:1}.prog i{display:block;height:100%;background:var(--go);transition:width .3s}
 .fbar,.tref,.tclips,.tpanel>.trow,.tpanel>*{flex-shrink:0}
@@ -823,7 +825,17 @@ document.addEventListener("drop", e => {
   const z = e.target.closest?.(".drop");
   if (!z && !T) return;
   e.preventDefault(); document.querySelectorAll(".drop.over").forEach(x => x.classList.remove("over"));
-  const files = [...(e.dataTransfer?.files || [])]; if (!files.length) return;
+  const files = [...(e.dataTransfer?.files || [])];
+  if (z && z.dataset.drop === "ref" && T) {
+    const ri = +z.dataset.ri;
+    if (files.length) { tUploadRef(ri, files[0]); return; }
+    // dragged from a browser tab (Google Drive, TikTok): that gives a link, not a file
+    const link = (e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain") || "").split("\n").find(l => /^https:\/\//.test(l.trim()));
+    if (link) { T.refs[ri].link = link.trim(); drawTicket(); toast("Reference link added"); }
+    else toast("Drop a video file or a link here");
+    return;
+  }
+  if (!files.length) return;
   if (z && z.dataset.drop === "edit") editUpload(files[0]); else if (T) tAddFiles(files);
 });
 
@@ -920,11 +932,11 @@ function drawTicketNow() {
   </section>` : `<section class="tref">
     <div class="trow"><input class="tname" data-ri="${ri}" data-f="name" value="${esc(r.name)}" aria-label="Format name" placeholder="Name it, e.g. Spinner">${/^Ref \d+$/.test(r.name) ? `<span class="hint">← tap to name it (e.g. Spinner)</span>` : ""}
       ${T.refs.length > 1 ? `<button type="button" class="x" data-tdelref="${ri}" aria-label="Remove ${esc(r.name)}">×</button>` : ""}</div>
-    <div class="trow">
-      ${r.asset ? `<video class="tvid" src="/_blob/${esc(r.asset)}" controls playsinline preload="metadata"></video><span class="hint">${esc(r.assetName)} · <button type="button" class="linkish" data-tclearref="${ri}">change</button></span>`
-        : `<input class="bigin tin" data-ri="${ri}" data-f="link" type="url" placeholder="Paste a link to the reference (TikTok, Drive…)" value="${esc(r.link)}">
-           ${r.uploading ? `<span class="prog"><i data-refprog="${ri}" style="width:${Math.round(r.uploading * 100)}%"></i></span><span class="hint">Uploading…</span>` : `<label class="ghost tup">Upload reference<input type="file" accept="video/*" data-tupref="${ri}" hidden></label>`}`}
-    </div>
+    ${r.asset ? `<div class="trow"><video class="tvid" src="/_blob/${esc(r.asset)}" controls playsinline preload="metadata"></video><span class="hint">${esc(r.assetName)} · <button type="button" class="linkish" data-tclearref="${ri}">change</button></span></div>`
+      : r.uploading ? `<div class="trow"><span class="prog"><i data-refprog="${ri}" style="width:${Math.round(r.uploading * 100)}%"></i></span><span class="hint">Uploading the reference…</span></div>`
+      : `<label class="drop refdrop" data-drop="ref" data-ri="${ri}"><input type="file" accept="video/*" data-tupref="${ri}" hidden>
+           <b>Drop the reference video here</b><span>or click to choose it · a TikTok or Drive link dropped here works too</span></label>
+         <input class="bigin tin" data-ri="${ri}" data-f="link" type="url" placeholder="…or paste a link to the reference (TikTok, Drive…)" value="${esc(r.link)}">`}
     <b>Video type</b>
     <div class="chips">${VTYPES.map(t => `<button type="button" class="chip" data-ttype="${ri}|${esc(t)}" aria-pressed="${r.types.includes(t)}">${esc(t)}</button>`).join("")}</div>
     <b>Instructions</b>
