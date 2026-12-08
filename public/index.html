@@ -576,7 +576,8 @@ function renderPanelNow() {
       return `<div class="box" style="gap:10px"><b>Make it like this</b>${nl}${rv}${rl}
         <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px">${b.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
         <b>Your clips</b>${clip(b.hook, b.hook && b.hook.tag === "hookdemo" ? "Hook + demo" : "Hook")}${b.other.map(c => clip(c, tagName(c.tag))).join("")}</div>`; })()}
-    ${v.kind === "demo" ? `<div class="box" style="gap:8px"><b>Make this demo: no footage from Marcel</b>
+    ${v.kind === "demo" ? `<div class="box" style="gap:8px"><b>${v.file ? "Fix this demo" : "Make this demo: no footage from Marcel"}</b>
+      ${v.file ? `<div class="trow"><video class="tvid" src="/_blob/${esc(v.file)}" controls playsinline preload="metadata"></video><a class="file" href="${esc(ebFileUrl(v.file))}" download><span>Download the current demo (${esc(v.fileName || "video")})</span><span>↓</span></a></div>` : ""}
       ${v.brief ? `<p style="margin:0;white-space:pre-line">${esc(v.brief)}</p>` : ""}
       ${safeUrl(v.ref) ? `<a class="file" href="${esc(safeUrl(v.ref))}" target="_blank" rel="noopener"><span>Reference: make it look like this</span><span>↗</span></a>` : ""}
       ${safeUrl(v.info) ? `<a class="file" href="${esc(safeUrl(v.info))}" target="_blank" rel="noopener"><span>Material from the brand</span><span>↗</span></a>` : ""}
@@ -657,6 +658,7 @@ async function act(what) {
 function batchDefault() { return new Date().toLocaleDateString("en-GB", {day: "numeric", month: "short"}); }
 function demosOf(cid) { return live().filter(v => v.kind === "demo" && v.campaign === cid); }
 function openAdd(mode) {
+  addFile = {};
   mode = mode || "footage";
   const D = mode === "demo";
   $("#veil").className = "veil mid";
@@ -670,7 +672,9 @@ function openAdd(mode) {
     <label class="f">Batch<input id="aBatch" type="text" value="${esc(batchDefault())}"></label>
     ${D ? `
     <label class="f">Name of the demo<input id="aNames" type="text" placeholder="e.g. pricing screen demo"></label>
-    <label class="f">What should the demo show? Paste the info you got from the brand<textarea id="aBrief" rows="5" placeholder="Show the app opening, tap Create, pick the Spinner template, result appears. 8–10 seconds, vertical."></textarea></label>
+    <b style="margin-bottom:-8px">Already have a demo that just needs changes? (optional)</b>
+    <label class="drop" data-drop="demofile" id="aFileBox"><input type="file" accept="video/*" id="aFile" hidden><b>Drop the current demo video here</b><span>or click to choose it · the editor fixes this one instead of making a new one</span></label>
+    <label class="f">What should the editor do? E.g. “change the captions to …”, or paste the info from the brand<textarea id="aBrief" rows="5" placeholder="Show the app opening, tap Create, pick the Spinner template, result appears. 8–10 seconds, vertical."></textarea></label>
     <label class="f">Reference: how it should look (link)<input id="aRef" type="url" placeholder="https://…"></label>
     <label class="f">Extra material from the brand: screenshots, app link, brand kit (optional)<input id="aInfo" type="url" placeholder="https://…"></label>
     <label class="row" style="align-items:center;gap:8px"><input type="checkbox" id="aFirst" checked style="width:20px;height:20px"> Do first: the videos that use this demo wait until you approve it</label>`
@@ -681,7 +685,7 @@ function openAdd(mode) {
     <label class="f">Demo to use in these videos<select id="aDemoPick"><option value="">No demo</option><option value="__other">A demo that's not on the board…</option></select></label>
     <label class="f" id="aDemoWrap" hidden>Which demo, and where to find it<input id="aDemo" type="text" placeholder="e.g. the pricing demo in the Demos folder"></label>
     <label class="f">Video names, one per line (paste them from your doc)<textarea id="aNames" rows="5" placeholder="spinner 1&#10;spinner 2&#10;spinner 3"></textarea></label>`}
-    <span class="hint">${D ? "Due 24 hours from now. Your editor gets the info and the reference, no footage." : "Each video is due 24 hours from now. More formats in this batch? Add them one by one with the same batch name."}</span>
+    <span class="hint">${D ? "Due 24 hours from now." : "Each video is due 24 hours from now. More formats in this batch? Add them one by one with the same batch name."}</span>
     <button type="button" class="go" data-act="add" data-mode="${mode}">Add to the board</button></div>`;
   $("#veil").hidden = false;
   const sync = () => {
@@ -699,6 +703,14 @@ function openAdd(mode) {
   if (!D) $("#aDemoPick").onchange = () => $("#aDemoWrap").hidden = $("#aDemoPick").value !== "__other";
   sync();
 }
+let addFile = {};
+async function addUpload(file) {
+  if (!file) return; const box = $("#aFileBox"); if (!box) return;
+  addFile = {busy: true}; box.innerHTML = `<b>Uploading ${esc(file.name)}…</b><span class="prog"><i id="aFileProg" style="width:2%"></i></span>`;
+  try { const a = await ebUpload(file, p => { const el = $("#aFileProg"); if (el) el.style.width = Math.round(p * 100) + "%"; });
+    addFile = {id: a.id, name: file.name}; const b2 = $("#aFileBox"); if (b2) b2.innerHTML = `<b>✓ ${esc(file.name)}</b><span>The editor fixes this video</span>`; }
+  catch (e) { addFile = {}; const b2 = $("#aFileBox"); if (b2) b2.innerHTML = `<b>Upload failed</b><span>Click to try again</span><input type="file" accept="video/*" id="aFile" hidden>`; }
+}
 async function doAdd(mode) {
   const D = mode === "demo";
   let cid = $("#aCamp").value;
@@ -707,7 +719,8 @@ async function doAdd(mode) {
   const batch = $("#aBatch").value.trim() || batchDefault(), ref = $("#aRef").value.trim();
   const raw = D ? "" : $("#aRaw").value.trim(), info = D ? $("#aInfo").value.trim() : "";
   const brief = D ? $("#aBrief").value.trim() : "";
-  if (D && !brief && !ref) { toast("Tell the editor what the demo should show, or add a reference"); return; }
+  if (D && addFile.busy) { toast("Wait until the demo video has uploaded"); return; }
+  if (D && !brief && !ref) { toast("Tell the editor what to do with the demo"); return; }
   for (const [u, what] of [[raw, "folder"], [ref, "reference"], [info, "extra material"]])
     if (u && !safeUrl(u)) { toast(`The ${what} link should start with https://`); return; }
   const pickDemo = D ? "" : $("#aDemoPick").value;
@@ -722,7 +735,7 @@ async function doAdd(mode) {
     const now = Date.now(), first = D && $("#aFirst").checked;
     for (const n of names) {
       await db.collection("videos").add({campaign: cid, batch, kind: D ? "demo" : "video", format: D ? "Demo" : $("#aFormat").value.trim(),
-        ref, info, brief, demo, demoId, name: n, raw, status: "todo", version: 0, round: 0, link: "",
+        ref, info, brief, demo, demoId, name: n, file: D ? addFile.id || "" : "", fileName: D ? addFile.name || "" : "", raw, status: "todo", version: 0, round: 0, link: "",
         priority: first, blocks: false, created: new Date(now).toISOString(), due: new Date(now + DAY).toISOString(),
         history: [{at: new Date(now).toISOString(), by: "marcel", kind: "added", title: D ? "Demo requested by Marcel" : "Added by Marcel", text: ""}]});
     }
@@ -835,6 +848,7 @@ document.addEventListener("drop", e => {
   if (!z && !T) return;
   e.preventDefault(); document.querySelectorAll(".drop.over").forEach(x => x.classList.remove("over"));
   const files = [...(e.dataTransfer?.files || [])];
+  if (z && z.dataset.drop === "demofile") { if (files.length) addUpload(files[0]); else toast("Drop the video file itself, from Finder"); return; }
   if (z && z.dataset.drop === "ref" && T) {
     const ri = +z.dataset.ri;
     if (files.length) { tUploadRef(ri, files[0]); return; }
@@ -1230,6 +1244,7 @@ document.addEventListener("change", async e => {
   if (T && e.target.dataset?.tsave !== undefined) { T.refs[+e.target.dataset.tsave].save = e.target.checked; return; }
   if (e.target.dataset?.clipfiles !== undefined) { tAddFiles([...e.target.files]); e.target.value = ""; return; }
   if (e.target.dataset?.editfile !== undefined) { editUpload(e.target.files[0]); e.target.value = ""; return; }
+  if (e.target.id === "aFile") { addUpload(e.target.files[0]); return; }
   if (e.target.dataset?.tupref !== undefined) { tUploadRef(+e.target.dataset.tupref, e.target.files[0]); return; }
   if (tSync(e)) { drawTicket(); return; }
   const f = e.target.dataset?.flag;
