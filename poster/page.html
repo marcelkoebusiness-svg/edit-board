@@ -966,17 +966,28 @@ document.addEventListener("change", e => {
     if (files.length) addFiles(files, CID);
   }
 });
+// uploads: 3 at a time, keep going while you switch campaigns; a warning if you try to leave mid-upload
+let uploading = 0;
+window.posterBusy = () => uploading > 0;   // the top bar (nav.js) opens pages in a new tab while this is true
+addEventListener("beforeunload", e => { if (uploading > 0) { e.preventDefault(); e.returnValue = ""; } });
 async function addFiles(files, target) {
-  let ok = 0; const bad = [];
-  for (let i = 0; i < files.length; i++) {
-    const f = files[i];
-    $("#barTitle").textContent = `Adding ${i + 1} of ${files.length} to ${S.brand}`;
-    $("#barSub").textContent = f.name;
-    const r = await fetch(`/api/upload?c=${enc(target)}&name=${enc(f.name)}${f._src ? `&src=${enc(f._src)}` : ""}`, {method: "PUT", body: f});
-    const j = await r.json(); j.error ? bad.push(j.error) : ok++;
-  }
-  toast(bad.length ? bad[0] : `Added ${ok} ${ok === 1 ? "file" : "files"} to ${S.brand}`);
-  load();
+  const name = (S.campaigns.find(c => c.id === target) || {}).name || S.brand;
+  let ok = 0, done = 0, next = 0; const bad = [];
+  uploading += files.length;
+  const show = () => { if (CID === target && !posting) { $("#barTitle").textContent = `Uploading ${done} of ${files.length} to ${name}…`; $("#barSub").textContent = "You can switch campaigns meanwhile. Other pages open in a new tab until this is done."; } };
+  show();
+  const one = async f => {
+    for (let tries = 0; tries < 2; tries++) {
+      try {
+        const r = await fetch(`/api/upload?c=${enc(target)}&name=${enc(f.name)}${f._src ? `&src=${enc(f._src)}` : ""}`, {method: "PUT", body: f});
+        const j = await r.json(); j.error ? bad.push(j.error) : ok++; return;
+      } catch (e) { if (tries) bad.push(`${f.name}: the upload stopped (internet?)`); }
+    }
+  };
+  const worker = async () => { while (next < files.length) { const f = files[next++]; await one(f); done++; uploading--; show(); } };
+  await Promise.all([worker(), worker(), worker()]);
+  toast(bad.length ? bad[0] : `Added ${ok} ${ok === 1 ? "video" : "videos"} to ${name}`);
+  if (CID === target) load();
 }
 
 // ---------- settings ----------

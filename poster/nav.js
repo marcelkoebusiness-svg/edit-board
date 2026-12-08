@@ -40,6 +40,15 @@
     lo.onclick = function () { fetch("/logout", {method: "POST"}).then(function () { location.href = "/login"; }); };
     right.appendChild(lo);
   }
+  // while videos upload, leaving would stop them: open the other page in a new tab instead
+  nav.addEventListener("click", function (e) {
+    var a = e.target.closest("a");
+    if (!a || a.target || a.getAttribute("aria-current")) return;
+    if (window.posterBusy && window.posterBusy()) {
+      e.preventDefault();
+      window.open(a.href, "_blank");
+    }
+  });
   head.insertBefore(bar, head.firstChild);
   head.classList.add("has-mainbar");
 })();
