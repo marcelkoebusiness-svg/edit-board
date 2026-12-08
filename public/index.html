@@ -82,7 +82,10 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 <style>
 .sw{display:inline-flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
 .sw button{border:0;background:var(--bg);font-weight:700;padding:9px 14px;min-height:42px}
-.sw button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sw button[aria-pressed=true]{background:#0b0d10;color:#c8ff2e}
+.sw button[aria-pressed=false]{color:var(--mid)}
+:root[data-look=night] .sw{border-color:rgba(77,232,255,.35)}
+:root[data-look=night] .sw button[aria-pressed=true]{background:linear-gradient(135deg,#4de8ff,#2f7bff);color:#041018}
 .turn{margin:0;font-size:clamp(30px,6vw,40px);font-weight:700;letter-spacing:-.02em;line-height:1.05}
 .gstrip{display:flex;gap:6px;flex:none;align-items:center}.gstrip .thumb{width:48px;height:84px}.more4{font-weight:700;color:var(--mid);padding:0 4px}
 .bno.ok2{background:#0b6b3a}
