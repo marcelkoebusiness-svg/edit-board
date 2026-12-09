@@ -161,7 +161,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .tsel,.tin2{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px;font-size:16px}
 .tsel.tag{font-weight:600}
 .tclips{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
-.tclip{display:flex;gap:12px;border:1px solid var(--line);border-radius:14px;padding:10px;align-items:flex-start}
+.tclip{display:flex;gap:12px;border:1px solid var(--line);border-radius:14px;padding:10px;align-items:flex-start;position:relative}.tclip .tcx{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--mid);font-size:17px;line-height:1;cursor:pointer;z-index:2}.tclip .tcx:hover{color:#fff;background:var(--bad);border-color:var(--bad)}.tclip .cname{padding-right:30px}
 .tclip .thumb{width:54px;height:96px}
 .cname{font-weight:600;font-size:14px;overflow-wrap:anywhere}
 .tfoot{position:sticky;bottom:-24px;background:inherit;margin:0 -24px;padding-left:24px!important;padding-right:24px!important;border-top:1px solid var(--line);padding:14px 0 4px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
@@ -340,19 +340,26 @@ label.f input,label.f textarea,label.f select{border:1px solid var(--line);backg
       add: async d => { const id = await write(c, null, "add", d); return db.doc(c + "/" + id); } }),
   };
   // upload one file straight to storage, in parts; onProgress(0..1)
-  async function upload(file, onProgress) {
+  // at most 6 pieces go up at the same time over all files: with 20 clips at once R2 used to time out the slow ones
+  let slots = 6; const waiting = [];
+  const take = () => slots > 0 ? (slots--, Promise.resolve()) : new Promise(r => waiting.push(r));
+  const give = () => { const n = waiting.shift(); n ? n() : slots++; };
+  async function upload(file, onProgress, cancelled) {
     const post = (u, b) => fetch(u, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b)}).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Upload failed"); return j; });
     const s = await post("/api/upload/start", {name: file.name, type: file.type, size: file.size});
     const done = new Array(s.urls.length).fill(0), parts = [];
     const sendPart = (i, tries = 0) => new Promise((ok, bad) => {
+      if (cancelled?.()) return bad(new Error("cancelled"));
       const blob = file.slice(i * s.partSize, Math.min(file.size, (i + 1) * s.partSize));
       const x = new XMLHttpRequest(); x.open("PUT", s.urls[i]);
       x.upload.onprogress = e => { done[i] = e.loaded; onProgress?.(done.reduce((a, b) => a + b, 0) / file.size); };
       x.onload = () => { if (x.status >= 200 && x.status < 300) { done[i] = blob.size; parts.push({n: i + 1, etag: x.getResponseHeader("ETag")}); ok(); } else x.onerror(); };
-      x.onerror = () => { done[i] = 0; tries < 4 ? setTimeout(() => sendPart(i, tries + 1).then(ok, bad), 1500 * (tries + 1)) : bad(new Error("Upload failed. Check your internet and try again.")); };
+      x.onerror = () => { done[i] = 0; const wait = Math.min(30000, 2000 * 2 ** tries) + (navigator.onLine ? 0 : 5000);
+        tries < 7 ? setTimeout(() => sendPart(i, tries + 1).then(ok, bad), wait) : bad(new Error(`Upload failed (${x.status || "no connection"}). Try again.`)); };
+      x.ontimeout = x.onerror; x.timeout = 10 * 60 * 1000;
       x.send(blob);
     });
-    let next = 0; const worker = async () => { while (next < s.urls.length) await sendPart(next++); };
+    let next = 0; const worker = async () => { while (next < s.urls.length) { const i = next++; await take(); try { await sendPart(i); } finally { give(); } } };
     try { await Promise.all([worker(), worker(), worker()]); }
     catch (e) { post("/api/upload/abort", {key: s.key, uploadId: s.uploadId}).catch(() => {}); throw e; }
     await post("/api/upload/complete", {key: s.key, uploadId: s.uploadId, parts});
@@ -1120,7 +1127,7 @@ function drawTicketNow() {
     ${(r.savedClips || []).length ? `<div class="saved"><b>Saved clips (used again automatically)</b>${r.savedClips.map((c, k) => `<span class="schip">${esc((TAGS.find(t => t[0] === c.tag) || [, c.tag])[1])}: ${esc(c.name)} <button type="button" class="linkish" data-tsdel="${ri}|${k}" aria-label="Remove ${esc(c.name)}">remove</button></span>`).join("")}</div>` : ""}
     <label class="check"><input type="checkbox" data-tsave="${ri}" ${r.save ? "checked" : ""}> ${r.fromFormat ? `Update “${esc(r.name)}” with these settings` : "Save as a format for next time"}</label>
   </section>`).join("");
-  const clipTag = (c, i) => `<div class="tclip"><a class="thumb" href="${esc(safeUrl(c.url) || "#")}" data-play="${esc(safeUrl(c.url) || "")}" data-pname="${esc(c.name)}" target="_blank" rel="noopener" aria-label="Watch ${esc(c.name)}">${c.up >= 1 || c.key ? frame(safeUrl(c.url), c.mime) : ""}<svg class="play" width="20" height="20" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>
+  const clipTag = (c, i) => `<div class="tclip"><button type="button" class="tcx" data-tclipdel="${i}" aria-label="Remove ${esc(c.name)}" title="Remove this clip">×</button><a class="thumb" href="${esc(safeUrl(c.url) || "#")}" data-play="${esc(safeUrl(c.url) || "")}" data-pname="${esc(c.name)}" target="_blank" rel="noopener" aria-label="Watch ${esc(c.name)}">${c.up >= 1 || c.key ? frame(safeUrl(c.url), c.mime) : ""}<svg class="play" width="20" height="20" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>
       <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1"><span class="cname">#${i + 1} ${esc(c.name)}</span>
       ${c.up < 1 ? `<span class="prog"><i data-clipprog="${esc(c.id)}" style="width:${Math.round((c.up || 0) * 100)}%"></i></span>` : ""}${c.err ? `<span class="tneed">${esc(c.err)} <button type="button" class="linkish" data-retry="${i}">Try again</button></span>` : ""}
       <select class="tsel tag" data-ci="${i}" data-k="tag"><option value="">Tag this clip…</option>${TAGS.map(([v, l, d]) => `<option value="${v}" ${c.tag === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
@@ -1202,9 +1209,10 @@ async function editUpload(file) {
 async function tUpload(c) {
   c.err = ""; c.up = 0.001;
   try {
-    const r = await ebUpload(clipFiles[c.id], p => { c.up = Math.min(p, 0.999); const el = document.querySelector(`[data-clipprog="${c.id}"]`); if (el) el.style.width = Math.round(p * 100) + "%"; });
+    const r = await ebUpload(clipFiles[c.id], p => { c.up = Math.min(p, 0.999); const el = document.querySelector(`[data-clipprog="${c.id}"]`); if (el) el.style.width = Math.round(p * 100) + "%"; }, () => !!c.cancelled);
+    if (c.cancelled) return;
     c.key = r.id; c.url = ebFileUrl(r.id); c.up = 1; delete clipFiles[c.id];
-  } catch (e) { c.err = e.message || "Upload failed"; }
+  } catch (e) { if (c.cancelled) return; c.err = e.message || "Upload failed"; }
   if (T && T.clips.includes(c)) drawTicket();
 }
 async function tLoadClips() {
@@ -1398,6 +1406,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.tdelref) { T.refs.splice(+t.dataset.tdelref, 1); if (!T.refs.length) T.refs.push(newRef(1)); T.clips.forEach(c => { if (c.ref >= T.refs.length) c.ref = 0; }); drawTicket(); }
   if (t.dataset.tclearref) { const r = T.refs[+t.dataset.tclearref]; r.asset = ""; r.assetName = ""; drawTicket(); }
   if (t.dataset.ttype) { const [ri, ty] = t.dataset.ttype.split("|"); const r = T.refs[+ri]; r.types = r.types.includes(ty) ? r.types.filter(x => x !== ty) : [...r.types, ty]; drawTicket(); }
+  if (t.dataset.tclipdel !== undefined && T) { const c = T.clips[+t.dataset.tclipdel]; if (c) { c.cancelled = true; delete clipFiles[c.id]; T.clips.splice(+t.dataset.tclipdel, 1); drawTicket(); } return; }
   if (t.dataset.retry !== undefined) { const c = T.clips[+t.dataset.retry]; if (c && clipFiles[c.id]) { tUpload(c); drawTicket(); } else if (c) { T.clips.splice(+t.dataset.retry, 1); drawTicket(); } }
   if (t.dataset.tformat) useFormat(t.dataset.tformat);
   if (t.dataset.topen) { T.refs[+t.dataset.topen].open = true; drawTicket(); }
