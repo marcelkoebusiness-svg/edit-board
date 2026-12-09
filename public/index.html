@@ -80,6 +80,15 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 @media(max-width:700px){.tiles{grid-template-columns:1fr}}
 </style>
 <style>
+.prbtn{border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;border-radius:12px;padding:9px 14px;min-height:42px;cursor:pointer}
+.cwrap{position:relative}.cwrap>.card{width:100%}
+.flag{position:absolute;top:8px;right:8px;z-index:2;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--faint);font-size:15px;cursor:pointer;display:grid;place-items:center;padding:0}
+.flag:hover{color:var(--ink);border-color:var(--ink)}.flag.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.grp{position:relative}.grp>.flag{top:9px;right:9px}.grp .ghead{padding-right:46px}.cwrap .card{padding-right:46px}
+.ro{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--bad)}.card .ro{display:block}
+.prlist{display:flex;flex-direction:column;gap:8px}.prrow{position:relative;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+.prrow .flag{position:static;flex:none}.prrow.on{border-color:var(--bad)}.prt{display:flex;flex-direction:column;min-width:0;flex:1}.prt span{font-size:13px;color:var(--mid)}
+.prd{font-size:13px;color:var(--mid);white-space:nowrap}.prd.hot{color:var(--bad);font-weight:700}
 .sw{display:inline-flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
 .sw button{border:0;background:var(--bg);font-weight:700;padding:9px 14px;min-height:42px}
 .sw button[aria-pressed=true]{background:#0b0d10;color:#c8ff2e}
@@ -189,6 +198,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
   <div class="top">
     <h1 class="turn" id="turn">Your turn</h1>
     <div class="sw" id="sw" role="group" aria-label="Test as" hidden><button type="button" data-role="me" aria-pressed="true">Me</button><button type="button" data-role="editor" aria-pressed="false">Editor</button></div>
+    <button type="button" class="prbtn" id="prBtn" hidden>⚑ Priorities</button>
     <button type="button" class="newt" id="addBtn" hidden>+ New editing ticket</button>
   </div>
   <p id="status" class="who" hidden></p>
@@ -361,7 +371,7 @@ const safeUrl = u => { const t = String(u || "").trim(); return /^https:\/\//i.t
 const H = 3600e3, DAY = 24 * H;
 let db = null, me = {owner: false}, viewAsEditor = false;
 let camps = [], vids = [], pick = "all", openId = null, showList = null, expanded = {};
-let loaded = {c: false, v: false}, tickets = {}, formats = {}, shares = {};
+let loaded = {c: false, v: false}, tickets = {}, formats = {}, shares = {}, runway = {};
 
 const OPEN = ["todo", "editing", "review", "revision"];
 function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2400); }
@@ -402,12 +412,29 @@ function batchTime(b) {
   else if (now.getTime() - t > 240 * DAY) t = new Date(now.getFullYear() + 1, mo, d).getTime();
   return t;
 }
+// days of posts a campaign has left without the editor (sent by the Poster every 10 minutes); null = unknown
+function daysLeft(cid) {
+  const n = String(campName(cid) || "").toLowerCase().trim(); if (!n) return null;
+  for (const [k, v] of Object.entries(runway)) { const k2 = k.toLowerCase().trim(); if (k2 === n || k2.split(" ")[0] === n.split(" ")[0]) return v.days; }
+  return null;
+}
+const URGENT = 3;
+const urgentDays = cid => { const d = daysLeft(cid); return d !== null && d <= URGENT ? d : null; };
+const runsOut = cid => { const d = urgentDays(cid); return d === null ? "" : d < 1 ? `${campName(cid)} has nothing left to post` : `${campName(cid)} runs out in ${Math.floor(d)} ${Math.floor(d) === 1 ? "day" : "days"}`; };
+async function toggleFlag(ids) {
+  const l = vids.filter(v => ids.includes(v.id)); if (!l.length) return;
+  const on = !l.every(v => v.priority);
+  try { for (const v of l) await db.doc("videos/" + v.id).update({priority: on}); toast(on ? "Flagged: goes to the top" : "Flag removed"); }
+  catch { toast("Couldn't change it. Try again."); }
+}
+const flagBtn = (ids, on) => me.owner ? `<button type="button" class="flag ${on ? "on" : ""}" data-flag="${esc(ids.join(","))}" aria-pressed="${on}" title="${on ? "Remove the flag" : "Flag: put at the top"}" aria-label="${on ? "Remove the flag" : "Flag: put at the top"}">⚑</button>` : "";
 function groupsOf(list, keepOrder) {
   const m = new Map(); list.forEach(v => { const k = gkey(v); if (!m.has(k)) m.set(k, []); m.get(k).push(v); });
   const gs = [...m].map(([k, l]) => ({k, l}));
   if (keepOrder) return gs;
   const due = l => Math.min(...l.map(v => new Date(v.due || 0).getTime() || Infinity));
   return gs.sort((a, b) => (b.l.some(v => v.priority) - a.l.some(v => v.priority)) || (b.l.some(v => v.status === "revision") - a.l.some(v => v.status === "revision"))
+    || (urgentDays(a.l[0].campaign) ?? 99) - (urgentDays(b.l[0].campaign) ?? 99)
     || batchTime(a.l[0].batch) - batchTime(b.l[0].batch) || due(a.l) - due(b.l));
 }
 const gTitle = l => `${campName(l[0].campaign)} · ${l[0].kind === "demo" ? "Demo: " + l[0].name : l[0].format || "No format"}`;
@@ -426,7 +453,7 @@ async function shareLink(l) {
 }
 function render() {
   const R = reviewer();
-  $("#sw").hidden = !me.owner;
+  $("#sw").hidden = !me.owner; $("#prBtn").hidden = !me.owner;
   $("#posterLinks").hidden = !me.owner;
   $("#pbar b").textContent = me.owner ? "Poster" : "Edit board";
   if (!me.owner) $("#pbar .brand").removeAttribute("href");
@@ -545,21 +572,23 @@ function renderFull() {
     const sub = wait ? `waiting for “${blocker(v).name}”` : kind === "review" ? `${v.round > 0 ? "revision done · " : "ready · "}${ago(Date.now() - new Date(v.sentAt).getTime())} ago`
       : (v.status === "editing" ? "editing · " : "") + dueText(v);
     const last = kind === "revision" ? (v.history || []).filter(h => h.kind === "revision").at(-1) : null;
-    return `<button type="button" class="card ${late && !wait ? "late" : ""} ${wait ? "wait" : ""} ${v.priority && !late ? "prio" : ""} ${kind === "review" && R && !v.priority ? "hot" : ""}" data-open="${esc(v.id)}">
+    const ro = kind !== "review" ? runsOut(v.campaign) : "";
+    return `<div class="cwrap">${kind !== "review" ? flagBtn([v.id], v.priority) : ""}<button type="button" class="card ${late && !wait ? "late" : ""} ${wait ? "wait" : ""} ${v.priority && !late ? "prio" : ""} ${kind === "review" && R && !v.priority ? "hot" : ""}" data-open="${esc(v.id)}">
       ${v.priority ? `<span class="pri">DO FIRST</span>` : ""}
       <span class="r"><b>${esc(v.name)} ${kind === "review" ? `<em>v${v.version}</em>` : kind === "revision" ? `<em>round ${v.round}</em>` : ""}</b><span class="c">${esc(campName(v.campaign))}${v.format ? " · " + esc(v.format) : ""}</span></span>
       ${last ? `<span class="q">${last.coach ? "Coach: " : ""}“${esc(last.text.slice(0, 90))}${last.text.length > 90 ? "…" : ""}”</span>` : ""}
-      <span class="t">${esc(sub)}</span></button>`;
+      ${ro ? `<span class="ro">${esc(ro)}</span>` : ""}<span class="t">${esc(sub)}</span></button></div>`;
   };
   const group = ({k, l}, kind) => {
     if (l.length === 1) return card(l[0], kind);
     const open = openGroups.has(kind + k), prio = l.some(v => v.priority), late = l.some(v => isLate(v) && !(kind === "todo" && blocker(v)));
     const first = l.slice().sort((a, b) => (a.due || "").localeCompare(b.due || ""))[0];
     const sub = kind === "review" ? `ready for review` : kind === "todo" && l.every(v => blocker(v)) ? `waiting for “${blocker(l[0]).name}”` : dueText(first);
-    return `<div class="grp ${open ? "open" : ""} ${late ? "late" : ""} ${prio && !late ? "prio" : ""}">
+    const ro = kind !== "review" ? runsOut(l[0].campaign) : "", allFlag = l.every(v => v.priority);
+    return `<div class="grp ${open ? "open" : ""} ${late ? "late" : ""} ${prio && !late ? "prio" : ""}">${kind !== "review" ? flagBtn(l.map(v => v.id), allFlag) : ""}
       <button type="button" class="ghead" data-grp="${esc(kind + k)}" aria-expanded="${open}">${prio ? `<span class="pri">DO FIRST</span>` : ""}
         <span class="r"><b>${esc(l[0].format || "No format")}</b><span class="c">${esc(campName(l[0].campaign))}${l[0].batch ? " · " + esc(l[0].batch) : ""}</span></span>
-        <span class="gcount">${l.length} videos</span><span class="t">${esc(sub)}</span><span class="chev" aria-hidden="true">▾</span></button>
+        <span class="gcount">${l.length} videos</span>${ro ? `<span class="ro">${esc(ro)}</span>` : ""}<span class="t">${esc(sub)}</span><span class="chev" aria-hidden="true">▾</span></button>
       ${kind === "review" && R ? `<div class="gact"><button type="button" class="ghost" data-revgrp="${esc(k)}">Watch one by one</button><button type="button" class="ghost okb" data-allgood="${esc(k)}">All good</button></div>` : ""}
       ${open ? `<div class="gin">${l.map(v => card(v, kind)).join("")}</div>` : ""}</div>`;
   };
@@ -688,6 +717,7 @@ function renderPanelNow() {
   $("#veil").hidden = false;
 }
 function closePanel(stop) {
+  prOpen = false;
   if (queue.length) { queue = queue.filter(id => id !== openId); if (!stop && queue.length) { openId = queue[0]; fixOpen = false; T = null; renderPanel(); return; } queue = []; }
   openId = null; fixOpen = false; T = null; $("#veil").hidden = true; $("#veil").innerHTML = ""; render(); }
 
@@ -747,6 +777,21 @@ async function act(what, quiet) {
 // ---------- add videos / campaign settings ----------
 function batchDefault() { return new Date().toLocaleDateString("en-GB", {day: "numeric", month: "short"}); }
 function demosOf(cid) { return live().filter(v => v.kind === "demo" && v.campaign === cid); }
+let prOpen = false;
+function openPriorities() {
+  prOpen = true; openId = null;
+  const work = live().filter(v => ["todo", "editing", "revision"].includes(v.status));
+  const gs = groupsOf(work);
+  const row = ({l}) => { const on = l.every(v => v.priority), d = daysLeft(l[0].campaign), u = urgentDays(l[0].campaign);
+    return `<div class="prrow ${on ? "on" : ""}">${flagBtn(l.map(v => v.id), on)}<div class="prt"><b>${esc(l.length === 1 ? l[0].name : (l[0].format || "No format"))}</b>
+      <span>${esc(campName(l[0].campaign))}${l[0].batch ? " · " + esc(l[0].batch) : ""} · ${l.length} ${l.length === 1 ? "video" : "videos"}</span></div>
+      <span class="prd ${u !== null ? "hot" : ""}">${d === null ? "" : d < 1 ? "nothing left" : Math.floor(d) + (Math.floor(d) === 1 ? " day left" : " days left")}</span></div>`; };
+  $("#veil").innerHTML = `<div class="panel center prp" role="dialog" aria-modal="true" aria-labelledby="prh">
+    <div class="ph"><h2 id="prh">Priorities</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <p class="hint">This is the order your editor works in. Flag ⚑ a batch to put it at the top. Campaigns that run out of posts within ${URGENT} days (from the Poster's calendar) move up by themselves.</p>
+    <div class="prlist">${gs.length ? gs.map(row).join("") : `<p class="empty">Nothing to edit right now.</p>`}</div></div>`;
+  $("#veil").hidden = false;
+}
 function openAdd(mode) {
   addFile = {};
   mode = mode || "footage";
@@ -1299,6 +1344,8 @@ document.addEventListener("click", async e => {
   else if (t.dataset.act === "delcamp") delCamp(t.dataset.id);
   else if (t.dataset.act) act(t.dataset.act).catch(() => {});
   if (t.id === "addBtn") openTicket();
+  if (t.id === "prBtn") openPriorities();
+  if (t.dataset.flag) { await toggleFlag(t.dataset.flag.split(",")); if (prOpen) openPriorities(); return; }
   if (t.id === "lookBtn") { const L = document.documentElement.dataset.look === "night" ? "day" : "night"; document.documentElement.dataset.look = L; try { localStorage.setItem("eb.look", L); } catch (e) {} }
   if (t.dataset.taddref !== undefined) { T.refs.push(newRef(T.refs.length + 1)); drawTicket(); }
   if (t.dataset.tdelref) { T.refs.splice(+t.dataset.tdelref, 1); if (!T.refs.length) T.refs.push(newRef(1)); T.clips.forEach(c => { if (c.ref >= T.refs.length) c.ref = 0; }); drawTicket(); }
@@ -1394,6 +1441,7 @@ render();
     if (!s.metadata.fromCache) done("c");
     if (!openId || !document.querySelector(".panel :focus")) render();
   }, () => { clearTimeout(timer); status("The board's data isn't available right now."); });
+  db.collection("meta").onSnapshot(s => { const d = s.docs.find(x => x.id === "runway"); runway = d ? d.data().campaigns || {} : {}; if (loaded.v) render(); }, () => {});
   db.collection("shares").onSnapshot(s => { shares = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); }, () => {});
   db.collection("formats").onSnapshot(s => { formats = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (T && !document.activeElement?.matches?.(".tpanel input, .tpanel textarea")) drawTicket(); }, () => {});
   db.collection("tickets").onSnapshot(s => { tickets = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (openId && !panelBusy()) renderPanel(); }, () => {});

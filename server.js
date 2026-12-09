@@ -13,7 +13,7 @@ const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 
 const PORT = process.env.PORT || 3000;
 const PART = 16 * 1024 * 1024;                 // upload part size: 16 MB
-const COLLS = new Set(["campaigns", "videos", "tickets", "formats", "shares"]);
+const COLLS = new Set(["campaigns", "videos", "tickets", "formats", "shares", "meta"]);
 
 // ---------- database ----------
 let pool;
@@ -263,6 +263,17 @@ app.get("/api/poster/pipeline", posterAuth, async (req, res) => {
     out[name][stage]++;
   }
   res.json({ campaigns: out });
+});
+// the Poster tells us how many days of posts each campaign has left (scheduled + waiting in Posting)
+app.post("/api/poster/runway", posterAuth, async (req, res) => {
+  const camps = (req.body && req.body.campaigns) || {};
+  const clean = {};
+  for (const [k, v] of Object.entries(camps).slice(0, 50)) clean[String(k).slice(0, 80)] = { days: Number(v.days) || 0, target: Number(v.target) || 1 };
+  const p = await db(), rev = nextRev(), json = JSON.stringify({ campaigns: clean, at: new Date().toISOString() });
+  const cur = (await p.query("SELECT 1 FROM docs WHERE coll = 'meta' AND id = 'runway'")).rows[0];
+  if (cur) await p.query("UPDATE docs SET data = $1, rev = $2, deleted = FALSE WHERE coll = 'meta' AND id = 'runway'", [json, rev]);
+  else await p.query("INSERT INTO docs (coll, id, data, rev, deleted) VALUES ('meta', 'runway', $1, $2, FALSE)", [json, rev]);
+  res.json({ ok: true });
 });
 app.post("/api/poster/taken", posterAuth, async (req, res) => {
   const p = await db();

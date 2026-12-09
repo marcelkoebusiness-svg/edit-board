@@ -833,6 +833,39 @@ def import_backup_file(path):
         raise ValueError("That isn't a valid backup .zip.")
 
 
+def runway_now():
+    """Days of posts each campaign has without the editor: what's scheduled + what's waiting in Posting."""
+    d = calendar_data(False)
+    today, now = d.get("today"), d.get("now")
+    out = {}
+    for c in d["campaigns"]:
+        days = sorted({p["day"] for p in d["posts"] if p["campaign"] == c["id"] and p["day"] >= today})
+        upcoming = any(p["campaign"] == c["id"] and p["when"] > now for p in d["posts"])
+        left = 0
+        if days and upcoming:
+            left = (engine.dt.date.fromisoformat(days[-1]) - engine.dt.date.fromisoformat(today)).days
+        tgt = max(1, int(c.get("target") or 1))
+        out[c["name"]] = {"days": round(left + (c.get("coming") or {}).get("poster", 0) / tgt, 1), "target": tgt}
+    return out
+
+
+def runway_loop():
+    """Tell the Edit board every 10 minutes which campaigns are running out, so their videos go to the top."""
+    import urllib.request
+    time.sleep(30)
+    while True:
+        try:
+            tok = _eb_token()
+            if tok:
+                body = json.dumps({"campaigns": runway_now()}).encode()
+                req = urllib.request.Request(EDITBOARD + "/api/poster/runway", data=body, method="POST",
+                                             headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+                urllib.request.urlopen(req, timeout=10).read()
+        except Exception as e:  # noqa
+            print("runway push failed:", str(e)[:200], flush=True)
+        time.sleep(600)
+
+
 def cleanup_loop():
     """Online the disk is paid per GB: posted videos and the Bin are emptied after 7 days."""
     while True:
@@ -868,6 +901,7 @@ def main():
     threading.Thread(target=stories.reminder_loop, args=(PORT,), daemon=True).start()
     if engine.ONLINE:
         threading.Thread(target=cleanup_loop, daemon=True).start()
+        threading.Thread(target=runway_loop, daemon=True).start()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     url = f"http://127.0.0.1:{PORT}/"
     campaigns.list_campaigns()
