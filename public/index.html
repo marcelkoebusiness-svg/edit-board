@@ -86,6 +86,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .flag:hover{color:var(--ink);border-color:var(--ink)}.flag.on{background:var(--bad);border-color:var(--bad);color:#fff}
 .grp{position:relative}.grp>.flag{top:9px;right:9px}.grp .ghead{padding-right:46px}.cwrap .card{padding-right:46px}
 .ro{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--bad)}.card .ro{display:block}
+.delgrp{border:1px dashed var(--line);background:transparent;color:var(--bad);border-radius:10px;padding:8px;font-weight:600;cursor:pointer}.delgrp:hover{border-color:var(--bad);background:var(--bad-soft)}
 .prlist{display:flex;flex-direction:column;gap:8px}.prrow{position:relative;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .prrow .flag{position:static;flex:none}.prrow.on{border-color:var(--bad)}.prt{display:flex;flex-direction:column;min-width:0;flex:1}.prt span{font-size:13px;color:var(--mid)}
 .prd{font-size:13px;color:var(--mid);white-space:nowrap}.prd.hot{color:var(--bad);font-weight:700}
@@ -590,7 +591,7 @@ function renderFull() {
         <span class="r"><b>${esc(l[0].format || "No format")}</b><span class="c">${esc(campName(l[0].campaign))}${l[0].batch ? " · " + esc(l[0].batch) : ""}</span></span>
         <span class="gcount">${l.length} videos</span>${ro ? `<span class="ro">${esc(ro)}</span>` : ""}<span class="t">${esc(sub)}</span><span class="chev" aria-hidden="true">▾</span></button>
       ${kind === "review" && R ? `<div class="gact"><button type="button" class="ghost" data-revgrp="${esc(k)}">Watch one by one</button><button type="button" class="ghost okb" data-allgood="${esc(k)}">All good</button></div>` : ""}
-      ${open ? `<div class="gin">${l.map(v => card(v, kind)).join("")}</div>` : ""}</div>`;
+      ${open ? `<div class="gin">${l.map(v => card(v, kind)).join("")}${me.owner ? `<button type="button" class="delgrp" data-delgrp="${esc(l.map(v => v.id).join(","))}">🗑 Delete this batch (${l.length} videos)</button>` : ""}</div>` : ""}</div>`;
   };
   const lane = (key, title, list, mine, kind) => {
     const max = expanded[key] ? 999 : 6, gs = groupsOf(list);
@@ -618,7 +619,7 @@ function renderFull() {
 }
 // don't redraw the open video while someone is typing or ticking in it
 function panelBusy() {
-  return [...document.querySelectorAll(".panel input, .panel textarea")].some(i => i === document.activeElement || (i.type === "checkbox" ? i.classList.contains("ck") && i.checked : i.value));
+  return panelBusyHook || [...document.querySelectorAll(".panel input, .panel textarea")].some(i => i === document.activeElement || (i.type === "checkbox" ? i.classList.contains("ck") && i.checked : i.value));
 }
 
 // ---------- one video ----------
@@ -693,6 +694,8 @@ function renderPanelNow() {
       return `<div class="box" style="gap:10px"><b>Make it like this</b>${nl}${rv}${rl}
         <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px">${b.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
         <b>Your clips</b>${clip(b.hook, b.hook && b.hook.tag === "hookdemo" ? "Hook + demo" : "Hook")}${b.other.map(c => clip(c, tagName(c.tag))).join("")}</div>`; })()}
+    ${me.owner && v.ticketId && tickets[v.ticketId] && ["todo", "editing", "revision"].includes(v.status) && v.kind !== "demo" ? `<label class="drop" data-drop="hook" id="hookBox"><input type="file" accept="video/*" id="hookFile" hidden>
+      <b>Change the hook of this video</b><span>drop the new hook clip here, or click to choose it · the editor gets the new one</span></label>` : ""}
     ${v.kind === "demo" ? `<div class="box" style="gap:8px"><b>${v.file ? "Fix this demo" : "Make this demo: no footage from Marcel"}</b>
       ${v.file ? `<div class="trow"><video class="tvid" src="/_blob/${esc(v.file)}" controls playsinline preload="metadata"></video><a class="file" href="${esc(ebFileUrl(v.file))}" download><span>Download the current demo (${esc(v.fileName || "video")})</span><span>↓</span></a></div>` : ""}
       ${v.brief ? `<p style="margin:0;white-space:pre-line">${esc(v.brief)}</p>` : ""}
@@ -983,6 +986,7 @@ document.addEventListener("drop", e => {
   if (!z && !T) return;
   e.preventDefault(); document.querySelectorAll(".drop.over").forEach(x => x.classList.remove("over"));
   const files = [...(e.dataTransfer?.files || [])];
+  if (z && z.dataset.drop === "hook") { if (files.length) changeHook(files[0]); else toast("Drop the video file itself, from Finder"); return; }
   if (z && z.dataset.drop === "demofile") { if (files.length) addUpload(files[0]); else toast("Drop the video file itself, from Finder"); return; }
   if (z && z.dataset.drop === "ref" && T) {
     const ri = +z.dataset.ri;
@@ -1161,6 +1165,23 @@ function tAddFiles(files) {
   defaultHooks(); drawTicket();
 }
 let editUp = {};
+async function changeHook(file) {
+  const v = vids.find(x => x.id === openId), t = v && tickets[v.ticketId], box = $("#hookBox");
+  if (!file || !v || !t || !box) return;
+  box.innerHTML = `<b>Uploading ${esc(file.name)}…</b><span class="prog"><i id="hookProg" style="width:2%"></i></span>`;
+  panelBusyHook = true;
+  try {
+    const r = await ebUpload(file, p => { const el = $("#hookProg"); if (el) el.style.width = Math.round(p * 100) + "%"; });
+    const old = (t.clips || []).find(c => c.id === v.hookClip);
+    const c = {id: "c" + Math.random().toString(36).slice(2, 10), name: file.name, url: ebFileUrl(r.id), key: r.id, mime: file.type, size: file.size, tag: old && old.tag === "hookdemo" ? "hookdemo" : "hook", ref: old ? old.ref : (v.refIndex || 0)};
+    await db.doc("tickets/" + v.ticketId).update({clips: [...(t.clips || []), c]});
+    const history = [...(v.history || []), {at: new Date().toISOString(), by: "marcel", kind: "note", title: "New hook", text: `Marcel changed the hook to ${file.name}`}];
+    await db.doc("videos/" + v.id).update({hookClip: c.id, history});
+    toast("Hook changed");
+  } catch (e) { toast("Upload failed. Try again."); }
+  panelBusyHook = false; renderPanel();
+}
+let panelBusyHook = false;
 async function editUpload(file) {
   if (!file || !openId) return;
   const vid = openId;
@@ -1330,6 +1351,8 @@ document.addEventListener("click", e => {
   const u = new URL(a.href); u.searchParams.set("look", document.documentElement.dataset.look === "night" ? "night" : "day"); a.href = u.toString();
 }, true);
 document.addEventListener("click", async e => {
+  const dg = e.target.closest?.("[data-delgrp]");
+  if (dg && me.owner) { const ids = dg.dataset.delgrp.split(","); if (confirm(`Delete these ${ids.length} videos from the board?\n\nThis can't be undone.`)) { try { for (const id of ids) await db.doc("videos/" + id).delete(); toast("Batch deleted"); } catch { toast("Couldn't delete them. Try again."); } } return; }
   const dv = e.target.closest?.("[data-delv]");
   if (dv && me.owner) { const v = vids.find(x => x.id === dv.dataset.delv); if (v && confirm(`Delete “${v.name}” from the board?\n\nThis can't be undone.`)) { try { await db.doc("videos/" + v.id).delete(); toast("Deleted"); } catch { toast("Couldn't delete it. Try again."); } } return; }
   if (e.target.id === "veil") { closePanel(true); return; }
@@ -1416,6 +1439,7 @@ document.addEventListener("change", async e => {
   if (e.target.dataset?.clipfiles !== undefined) { tAddFiles([...e.target.files]); e.target.value = ""; return; }
   if (e.target.dataset?.editfile !== undefined) { editUpload(e.target.files[0]); e.target.value = ""; return; }
   if (e.target.id === "aFile") { addUpload(e.target.files[0]); return; }
+  if (e.target.id === "hookFile") { changeHook(e.target.files[0]); return; }
   if (e.target.dataset?.tupref !== undefined) { tUploadRef(+e.target.dataset.tupref, e.target.files[0]); return; }
   if (tSync(e)) { drawTicket(); return; }
   const f = e.target.dataset?.flag;
