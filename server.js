@@ -174,7 +174,9 @@ app.post("/api/doc", need(), async (req, res) => {
   if (op === "delete") next = null;
   else if (op === "update") {
     if (!cur || cur.deleted) return res.status(404).json({ error: "That item doesn't exist anymore." });
-    next = { ...JSON.parse(cur.data), ...data };
+    const upd = { ...(data || {}) };
+    if (req.user.role !== "owner") { delete upd.priority; delete upd.campaign; }  // only Marcel flags or moves videos
+    next = { ...JSON.parse(cur.data), ...upd };
   } else next = data || {};
   const json = next === null ? null : JSON.stringify(next);
   if (json && json.length > 900000) return res.status(413).json({ error: "Too much text in one item." });
