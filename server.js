@@ -219,7 +219,9 @@ async function fileLink(req, res) {
   const f = (await (await db()).query("SELECT name FROM files WHERE key = $1", [key])).rows[0];
   if (!f) return res.status(404).send("Not found");
   const dl = req.query.dl ? `attachment; filename="${safeName(f.name)}"` : undefined;
-  const url = await getSignedUrl(r2, new GetObjectCommand({ Bucket: BUCKET, Key: key, ResponseContentDisposition: dl }), { expiresIn: 3 * 3600 });
+  const ext = (String(f.name).match(/\.(\w+)$/) || [, ""])[1].toLowerCase();
+  const type = dl ? undefined : { mp4: "video/mp4", m4v: "video/mp4", mov: "video/mp4", webm: "video/webm", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav" }[ext];
+  const url = await getSignedUrl(r2, new GetObjectCommand({ Bucket: BUCKET, Key: key, ResponseContentDisposition: dl || (type ? "inline" : undefined), ResponseContentType: type }), { expiresIn: 3 * 3600 });
   res.redirect(302, url);
 }
 app.get("/f/*key", need(), needR2, fileLink);

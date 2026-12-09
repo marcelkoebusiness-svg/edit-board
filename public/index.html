@@ -87,6 +87,11 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .grp{position:relative}.grp>.flag{top:9px;right:9px}.grp .ghead{padding-right:46px}.cwrap .card{padding-right:46px}
 .ro{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--bad)}.card .ro{display:block}
 .delgrp{border:1px dashed var(--line);background:transparent;color:var(--bad);border-radius:10px;padding:8px;font-weight:600;cursor:pointer}.delgrp:hover{border-color:var(--bad);background:var(--bad-soft)}
+#lb{position:fixed;inset:0;z-index:90;background:rgb(0 0 0 / .7);display:grid;place-items:center;padding:24px}#lb[hidden]{display:none}
+.lbin{background:var(--card);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;max-width:min(560px,94vw)}
+.lbh{display:flex;align-items:center;gap:12px}.lbh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbx{border:0;background:var(--soft);width:34px;height:34px;border-radius:10px;font-size:20px;cursor:pointer;color:var(--ink)}
+#lb video{max-height:78vh;max-width:100%;border-radius:12px;background:#000}
 .prlist{display:flex;flex-direction:column;gap:8px}.prrow{position:relative;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .prrow .flag{position:static;flex:none}.prrow.on{border-color:var(--bad)}.prt{display:flex;flex-direction:column;min-width:0;flex:1}.prt span{font-size:13px;color:var(--mid)}
 .prd{font-size:13px;color:var(--mid);white-space:nowrap}.prd.hot{color:var(--bad);font-weight:700}
@@ -687,7 +692,7 @@ function renderPanelNow() {
     ${raw ? `<a class="file" href="${esc(raw)}" target="_blank" rel="noopener"><span>Raw files</span><span>↗</span></a>` : (v.kind === "demo" ? "" : `<span class="hint">No raw folder link on this video.</span>`)}
     ${(() => { const b = v.ticketId ? brief(v) : null; if (!b) return "";
       const rv = b.ref.asset ? `<video class="tvid" src="/_blob/${esc(b.ref.asset)}" controls playsinline preload="metadata"></video>` : safeUrl(b.ref.link) ? `<a class="linkbtn" href="${esc(safeUrl(b.ref.link))}" target="_blank" rel="noopener"><span>Watch the reference</span><span>↗</span></a>` : "";
-      const clip = (c, lab) => c && safeUrl(c.url) ? `<a class="linkbtn" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener"><span>${esc(lab)}: ${esc(c.name)}</span><span>Open ↗</span></a>` : "";
+      const clip = (c, lab) => c && safeUrl(c.url) ? `<a class="linkbtn" href="${esc(safeUrl(c.url))}" data-play="${esc(safeUrl(c.url))}" data-pname="${esc(c.name)}" target="_blank" rel="noopener"><span>${esc(lab)}: ${esc(c.name)}</span><span>Open ↗</span></a>` : "";
       const tagName = k => (TAGS.find(x => x[0] === k) || [, k])[1];
       const nl = b.notion ? `<a class="linkbtn" href="${esc(b.notion)}" target="_blank" rel="noopener"><span>Script and brief (Notion)</span><span>↗</span></a>` : "";
       const rl = b.ref.asset && safeUrl(b.ref.link) ? `<a class="linkbtn" href="${esc(safeUrl(b.ref.link))}" target="_blank" rel="noopener"><span>Reference link</span><span>↗</span></a>` : "";
@@ -1115,7 +1120,7 @@ function drawTicketNow() {
     ${(r.savedClips || []).length ? `<div class="saved"><b>Saved clips (used again automatically)</b>${r.savedClips.map((c, k) => `<span class="schip">${esc((TAGS.find(t => t[0] === c.tag) || [, c.tag])[1])}: ${esc(c.name)} <button type="button" class="linkish" data-tsdel="${ri}|${k}" aria-label="Remove ${esc(c.name)}">remove</button></span>`).join("")}</div>` : ""}
     <label class="check"><input type="checkbox" data-tsave="${ri}" ${r.save ? "checked" : ""}> ${r.fromFormat ? `Update “${esc(r.name)}” with these settings` : "Save as a format for next time"}</label>
   </section>`).join("");
-  const clipTag = (c, i) => `<div class="tclip"><a class="thumb" href="${esc(safeUrl(c.url) || "#")}" target="_blank" rel="noopener" aria-label="Watch ${esc(c.name)}">${c.up >= 1 || c.key ? frame(safeUrl(c.url), c.mime) : ""}<svg class="play" width="20" height="20" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>
+  const clipTag = (c, i) => `<div class="tclip"><a class="thumb" href="${esc(safeUrl(c.url) || "#")}" data-play="${esc(safeUrl(c.url) || "")}" data-pname="${esc(c.name)}" target="_blank" rel="noopener" aria-label="Watch ${esc(c.name)}">${c.up >= 1 || c.key ? frame(safeUrl(c.url), c.mime) : ""}<svg class="play" width="20" height="20" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>
       <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1"><span class="cname">#${i + 1} ${esc(c.name)}</span>
       ${c.up < 1 ? `<span class="prog"><i data-clipprog="${esc(c.id)}" style="width:${Math.round((c.up || 0) * 100)}%"></i></span>` : ""}${c.err ? `<span class="tneed">${esc(c.err)} <button type="button" class="linkish" data-retry="${i}">Try again</button></span>` : ""}
       <select class="tsel tag" data-ci="${i}" data-k="tag"><option value="">Tag this clip…</option>${TAGS.map(([v, l, d]) => `<option value="${v}" ${c.tag === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
@@ -1345,6 +1350,20 @@ function openFix(id, coach) {
 }
 
 // ---------- events ----------
+// watch a clip right here instead of downloading it
+document.addEventListener("click", e => {
+  const a = e.target.closest?.("[data-play]"); if (!a || !a.dataset.play) return;
+  if (/\.(jpe?g|png|webp|gif|heic|mp3|m4a|wav)$/i.test(a.dataset.pname || "")) return;
+  e.preventDefault(); e.stopPropagation();
+  let lb = document.getElementById("lb");
+  if (!lb) { lb = document.createElement("div"); lb.id = "lb"; lb.setAttribute("role", "dialog"); lb.setAttribute("aria-modal", "true"); document.body.append(lb);
+    lb.addEventListener("click", ev => { if (ev.target === lb || ev.target.closest(".lbx")) { lb.hidden = true; lb.innerHTML = ""; } }); }
+  lb.innerHTML = `<div class="lbin"><div class="lbh"><b>${esc(a.dataset.pname || "")}</b><a class="linkish" href="${esc(a.dataset.play)}?dl=1">Download</a><button type="button" class="lbx" aria-label="Close">×</button></div>
+    <video src="${esc(a.dataset.play)}" controls autoplay playsinline></video><p class="hint lbno" hidden>This video can't play in the browser. Use Download.</p></div>`;
+  lb.hidden = false;
+  const vid = lb.querySelector("video"); vid.addEventListener("error", () => { lb.querySelector(".lbno").hidden = false; });
+}, true);
+document.addEventListener("keydown", e => { const lb = document.getElementById("lb"); if (e.key === "Escape" && lb && !lb.hidden) { e.stopPropagation(); lb.hidden = true; lb.innerHTML = ""; } }, true);
 // keep day/night the same on both sites: links to the Poster carry the current look
 document.addEventListener("click", e => {
   const a = e.target.closest?.("a[href^='https://poster-production']"); if (!a) return;
