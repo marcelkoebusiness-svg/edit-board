@@ -8,6 +8,7 @@
 // old links like "/#manus" belong to the posting page
 if (location.hash.length > 1) location.replace("/post" + location.hash);
 // night look (A) or day look (B): your choice, else by the clock (19:00–07:00 = night)
+try{var q=new URLSearchParams(location.search),lk=q.get("look");if(lk){localStorage.setItem("poster.theme",lk==="night"?"dark":"light");q.delete("look");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash)}}catch(e){}
 try { var t = localStorage.getItem("poster.theme"); if (!t) { var h = new Date().getHours(); t = (h >= 19 || h < 7) ? "dark" : "light"; } document.documentElement.dataset.theme = t; } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,7 +26,7 @@ try { var t = localStorage.getItem("poster.theme"); if (!t) { var h = new Date()
   --soft:#eef1f5; --chip:#0b0d10; --chipink:#c8ff2e;
 }
 :root[data-theme=dark]{
-  --font:'Space Grotesk',system-ui,sans-serif;
+  --font:Sora,system-ui,sans-serif;
   --bg:radial-gradient(1200px 600px at 80% -10%,#12305a 0%,rgba(18,48,90,0) 60%),radial-gradient(900px 500px at 0% 110%,#0d3b3a 0%,rgba(13,59,58,0) 60%),#060a12;
   --grid:linear-gradient(rgba(120,200,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(120,200,255,.05) 1px,transparent 1px); --gridsize:48px 48px;
   --ink:#e8f1ff; --mid:#8aa3c2; --faint:#5d7391; --line:rgba(120,200,255,.14);
@@ -42,7 +43,7 @@ a{color:inherit;text-decoration:none}
 header{position:relative;display:flex;align-items:center;gap:22px;padding:18px max(3vw,16px);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
 .logo i{width:26px;height:26px;border-radius:8px;background:var(--ink);box-shadow:inset 0 0 0 5px var(--ink),inset 0 0 0 9px #c8ff2e}
-:root[data-theme=dark] .logo i{background:linear-gradient(135deg,#4de8ff,#2f7bff);box-shadow:0 0 18px rgba(77,232,255,.6)}
+:root[data-theme=dark] .logo i{background:#06101e;box-shadow:inset 0 0 0 5px #06101e,inset 0 0 0 9px #4de8ff,0 0 14px rgba(77,232,255,.45)}
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav a{padding:8px 14px;border-radius:10px;color:var(--mid);font-weight:500}
 nav a:hover{color:var(--ink);background:var(--soft)}

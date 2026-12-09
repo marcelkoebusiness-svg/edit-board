@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poster · Move from Mac</title>
-<script>try{var t=localStorage.getItem("poster.theme");if(!t){var h=new Date().getHours();t=(h>=19||h<7)?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var q=new URLSearchParams(location.search),lk=q.get("look");if(lk){localStorage.setItem("poster.theme",lk==="night"?"dark":"light");q.delete("look");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash)}}catch(e){}try{var t=localStorage.getItem("poster.theme");if(!t){var h=new Date().getHours();t=(h>=19||h<7)?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="/look.css">
 <style>
 main{max-width:640px;margin:6vh auto;padding:0 16px;display:flex;flex-direction:column;gap:16px}

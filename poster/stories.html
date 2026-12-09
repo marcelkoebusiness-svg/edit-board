@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>try{var t=localStorage.getItem("poster.theme");if(!t){var h=new Date().getHours();t=(h>=19||h<7)?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="light"}</script>
+<script>try{var q=new URLSearchParams(location.search),lk=q.get("look");if(lk){localStorage.setItem("poster.theme",lk==="night"?"dark":"light");q.delete("look");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash)}}catch(e){}try{var t=localStorage.getItem("poster.theme");if(!t){var h=new Date().getHours();t=(h>=19||h<7)?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Poster · Stories</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">

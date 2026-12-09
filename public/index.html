@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<script>try{var L=localStorage.getItem("eb.look");if(!L){var h=new Date().getHours();L=(h>=19||h<7)?"night":"day"}document.documentElement.dataset.look=L}catch(e){document.documentElement.dataset.look="day"}</script>
+<script>try{var q=new URLSearchParams(location.search),lk=q.get("look");if(lk==="night"||lk==="day"){localStorage.setItem("eb.look",lk);q.delete("look");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash)}}catch(e){}try{var L=localStorage.getItem("eb.look");if(!L){var h=new Date().getHours();L=(h>=19||h<7)?"night":"day"}document.documentElement.dataset.look=L}catch(e){document.documentElement.dataset.look="day"}</script>
 <style>
 /* VOICE: calm work tool, same look as Marcel's Poster app
    IDEA: a review queue: three counters, three lanes, one card at a time
@@ -19,7 +19,7 @@
   --bg:#eef1f5;--bgimg:linear-gradient(180deg,#f4f6f9,#e6eaf0);--grid:radial-gradient(rgba(11,13,16,.07) 1px,transparent 1.5px);--gridsize:22px 22px;
   --ink:#0b0d10;--mid:#5f6875;--faint:#8a93a0;--line:rgba(11,13,16,.1);--soft:#e9edf2;--card:#ffffff;--cardshadow:0 1px 0 #fff inset,0 18px 40px -26px rgba(20,30,50,.35);
   --go:#0b0d10;--go-ink:#c8ff2e;--go-soft:#efffc9;--go-text:#3f7300;--bad:#c4202f;--bad-soft:#fdecee;--warn:#8a5a00;--glow:none}
-:root[data-look=night]{color-scheme:dark;--font:"Space Grotesk",-apple-system,sans-serif;
+:root[data-look=night]{color-scheme:dark;--font:Sora,-apple-system,sans-serif;
   --bg:#070c16;--bgimg:radial-gradient(1200px 600px at 80% -10%,#12305a 0%,rgba(18,48,90,0) 60%),radial-gradient(900px 500px at 0% 110%,#0d3b3a 0%,rgba(13,59,58,0) 60%),#060a12;
   --grid:linear-gradient(rgba(120,200,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(120,200,255,.05) 1px,transparent 1px);--gridsize:48px 48px;
   --ink:#e8f1ff;--mid:#8aa3c2;--faint:#5d7391;--line:rgba(120,200,255,.16);--soft:rgba(77,232,255,.07);--card:rgba(14,26,46,.78);--cardshadow:none;
@@ -170,7 +170,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .pbar .brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;padding:0;background:none!important}
 .pbar .brand b{font-size:18px;font-weight:700;margin:0}
 .pbar .brand i{width:26px;height:26px;border-radius:8px;flex:none;background:#0b0d10;box-shadow:inset 0 0 0 5px #0b0d10,inset 0 0 0 9px #c8ff2e}
-:root[data-look=night] .pbar .brand i{background:linear-gradient(135deg,#4de8ff,#2f7bff);box-shadow:0 0 18px rgba(77,232,255,.6)}
+:root[data-look=night] .pbar .brand i{background:#06101e;box-shadow:inset 0 0 0 5px #06101e,inset 0 0 0 9px #4de8ff,0 0 14px rgba(77,232,255,.45)}
 .pbar .mainnav{gap:4px}
 .pbar .mainnav a{padding:8px 14px;border-radius:10px;color:var(--mid);font-weight:500;font-size:15px;text-decoration:none}
 .pbar .mainnav a:hover{color:var(--ink);background:var(--soft)}
@@ -1324,6 +1324,11 @@ function openFix(id, coach) {
 }
 
 // ---------- events ----------
+// keep day/night the same on both sites: links to the Poster carry the current look
+document.addEventListener("click", e => {
+  const a = e.target.closest?.("a[href^='https://poster-production']"); if (!a) return;
+  const u = new URL(a.href); u.searchParams.set("look", document.documentElement.dataset.look === "night" ? "night" : "day"); a.href = u.toString();
+}, true);
 document.addEventListener("click", async e => {
   const dv = e.target.closest?.("[data-delv]");
   if (dv && me.owner) { const v = vids.find(x => x.id === dv.dataset.delv); if (v && confirm(`Delete “${v.name}” from the board?\n\nThis can't be undone.`)) { try { await db.doc("videos/" + v.id).delete(); toast("Deleted"); } catch { toast("Couldn't delete it. Try again."); } } return; }

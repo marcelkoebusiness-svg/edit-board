@@ -52,3 +52,10 @@
   head.insertBefore(bar, head.firstChild);
   head.classList.add("has-mainbar");
 })();
+
+// keep day/night the same on both sites: links to the Edit board carry the current look
+document.addEventListener("click", function (e) {
+  var a = e.target.closest && e.target.closest("a[href]");
+  if (!a || a.href.indexOf("https://edit-board-production.up.railway.app") !== 0) return;
+  var u = new URL(a.href); u.searchParams.set("look", document.documentElement.dataset.theme === "dark" ? "night" : "day"); a.href = u.toString();
+}, true);
