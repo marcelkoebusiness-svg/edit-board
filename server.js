@@ -290,8 +290,27 @@ app.post("/api/poster/taken", posterAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-// ---------- share page for the campaign manager: no login, one long random link per batch ----------
 const archiver = require("archiver");
+// one folder of a ticket as a zip (for the editor)
+app.get("/api/zip/:tid/:fid", need(), needR2, async (req, res) => {
+  const r = (await (await db()).query("SELECT data FROM docs WHERE coll = 'tickets' AND id = $1 AND deleted = FALSE", [String(req.params.tid)])).rows[0];
+  const F = r && (JSON.parse(r.data).folders || []).find(f => f.id === req.params.fid);
+  if (!F) return res.status(404).send("Not found");
+  res.set("Content-Type", "application/zip").set("Content-Disposition", `attachment; filename="${safeName(F.name) || "folder"}.zip"`);
+  const zip = archiver("zip", { store: true });
+  zip.on("error", e => { console.error(e); res.destroy(e); });
+  zip.pipe(res);
+  for (const f of F.files || []) {
+    const m = String(f.url || "").match(/\/f\/(u\/.+)$/); if (!m) continue;
+    const name = String(f.name || "file").split("/").map(x => safeName(x) || "file").join("/");
+    const obj = await r2.send(new GetObjectCommand({ Bucket: BUCKET, Key: decodeURIComponent(m[1]) })).catch(() => null);
+    if (!obj) continue;
+    await new Promise(ok => { zip.once("entry", ok); zip.append(obj.Body, { name }); });
+  }
+  zip.finalize();
+});
+
+// ---------- share page for the campaign manager: no login, one long random link per batch ----------
 const escH = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 async function shareData(token) {
   if (!/^[a-f0-9]{32}$/.test(String(token))) return null;

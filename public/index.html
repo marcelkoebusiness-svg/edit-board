@@ -92,6 +92,10 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .lbh{display:flex;align-items:center;gap:12px}.lbh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lbx{border:0;background:var(--soft);width:34px;height:34px;border-radius:10px;font-size:20px;cursor:pointer;color:var(--ink)}
 #lb video{max-height:78vh;max-width:100%;border-radius:12px;background:#000}
+.tfolders{display:flex;flex-direction:column;gap:8px}.tfold,.pfold{position:relative;border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--card)}
+.tfold .tcx{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--mid);font-size:17px;line-height:1;cursor:pointer}.tfold .tcx:hover{color:#fff;background:var(--bad);border-color:var(--bad)}
+.tfh{display:flex;align-items:center;gap:10px;padding-right:34px}.pfold .tfh{padding-right:0}.ficon{font-size:26px}.tsel.sm{width:auto;font-size:13px;padding:6px 8px}.pfold a.bopen{text-decoration:none}
+.flist{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:13px;max-height:220px;overflow:auto}.tfold details summary,.pfold details summary{cursor:pointer;font-size:13px;color:var(--mid)}
 .prlist{display:flex;flex-direction:column;gap:8px}.prrow{position:relative;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .prrow .flag{position:static;flex:none}.prrow.on{border-color:var(--bad)}.prt{display:flex;flex-direction:column;min-width:0;flex:1}.prt span{font-size:13px;color:var(--mid)}
 .prd{font-size:13px;color:var(--mid);white-space:nowrap}.prd.hot{color:var(--bad);font-weight:700}
@@ -705,7 +709,10 @@ function renderPanelNow() {
       const rl = b.ref.asset && safeUrl(b.ref.link) ? `<a class="linkbtn" href="${esc(safeUrl(b.ref.link))}" target="_blank" rel="noopener"><span>Reference link</span><span>↗</span></a>` : "";
       return `<div class="box" style="gap:10px"><b>Make it like this</b>${nl}${rv}${rl}
         <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px">${b.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
-        <b>Your clips</b>${clip(b.hook, b.hook && b.hook.tag === "hookdemo" ? "Hook + demo" : "Hook")}${b.other.map(c => clip(c, tagName(c.tag))).join("")}</div>`; })()}
+        <b>Your clips</b>${clip(b.hook, b.hook && b.hook.tag === "hookdemo" ? "Hook + demo" : "Hook")}${b.other.map(c => clip(c, tagName(c.tag))).join("")}
+        ${b.folders.map(F => `<div class="pfold"><div class="tfh"><span class="ficon" aria-hidden="true">📁</span><div style="display:flex;flex-direction:column;min-width:0;flex:1"><b>${esc(F.name)}</b><span class="hint">${F.files.length} files · ${kb(F.files.reduce((a, c) => a + (c.size || 0), 0))}</span></div>
+          <a class="bopen sm" href="/api/zip/${esc(b.tid)}/${esc(F.id)}">Download all</a></div>
+          <details><summary>Show the files</summary><ul class="flist">${F.files.map(c => `<li><a href="${esc(safeUrl(c.url))}" ${/^(video|image)\//.test(c.mime) || /\.(mov|mp4|m4v|jpe?g|png)$/i.test(c.name) ? `data-play="${esc(safeUrl(c.url))}" data-pname="${esc(c.name)}"` : ""} target="_blank" rel="noopener">${esc(c.name)}</a> <span class="hint">${kb(c.size || 0)}</span></li>`).join("")}</ul></details></div>`).join("")}</div>`; })()}
     ${me.owner && v.ticketId && tickets[v.ticketId] && ["todo", "editing", "revision"].includes(v.status) && v.kind !== "demo" ? `<label class="drop" data-drop="hook" id="hookBox"><input type="file" accept="video/*" id="hookFile" hidden>
       <b>Change the hook of this video</b><span>drop the new hook clip here, or click to choose it · the editor gets the new one</span></label>` : ""}
     ${v.kind === "demo" ? `<div class="box" style="gap:8px"><b>${v.file ? "Fix this demo" : "Make this demo: no footage from Marcel"}</b>
@@ -997,6 +1004,14 @@ document.addEventListener("drop", e => {
   const z = e.target.closest?.(".drop");
   if (!z && !T) return;
   e.preventDefault(); document.querySelectorAll(".drop.over").forEach(x => x.classList.remove("over"));
+  // a folder dragged from Finder: keep it together as one folder for the editor
+  const entries = [...(e.dataTransfer?.items || [])].map(it => it.webkitGetAsEntry?.()).filter(Boolean);
+  if (T && (!z || z.dataset.drop === "clips") && entries.some(en => en.isDirectory)) {
+    entries.filter(en => en.isDirectory).forEach(en => tAddFolderEntry(en));
+    const loose = entries.filter(en => en.isFile);
+    if (loose.length) Promise.all(loose.map(en => new Promise(ok => en.file(ok, () => ok(null))))).then(fs => tAddFiles(fs.filter(Boolean)));
+    return;
+  }
   const files = [...(e.dataTransfer?.files || [])];
   if (z && z.dataset.drop === "hook") { if (files.length) changeHook(files[0]); else toast("Drop the video file itself, from Finder"); return; }
   if (z && z.dataset.drop === "demofile") { if (files.length) addUpload(files[0]); else toast("Drop the video file itself, from Finder"); return; }
@@ -1066,7 +1081,7 @@ function formatsBar() {
 }
 function openTicket() {
   const cid0 = pick !== "all" ? pick : (camps[0] || {}).id || "";
-  T = {campaign: cid0, notion: camp(cid0).notion || "", batch: batchDefault(), refs: [newRef(1)], folder: "", clips: [], loading: "", err: ""};
+  T = {campaign: cid0, notion: camp(cid0).notion || "", batch: batchDefault(), refs: [newRef(1)], folder: "", clips: [], folders: [], loading: "", err: ""};
   drawTicket();
 }
 function tNeeds() {
@@ -1084,6 +1099,9 @@ function tNeeds() {
   const busy = T.clips.filter(c => c.up < 1 && !c.err).length + T.refs.filter(r => r.uploading).length;
   if (busy) n.push(`${busy} ${busy === 1 ? "upload" : "uploads"} to finish`);
   if (T.clips.some(c => c.err)) n.push("a failed upload to retry or remove");
+  const fbusy = (T.folders || []).reduce((a, F) => a + F.files.filter(c => c.up < 1 && !c.err).length, 0);
+  if (fbusy) n.push(`${fbusy} ${fbusy === 1 ? "file" : "files"} in a folder to finish uploading`);
+  if ((T.folders || []).some(F => F.files.some(c => c.err))) n.push("a failed folder file to retry");
   const untagged = T.clips.filter(c => !c.tag).length;
   if (untagged) n.push(untagged === 1 ? "1 clip to tag" : `${untagged} clips to tag`);
   return [...new Set(n)];
@@ -1147,6 +1165,14 @@ function drawTicketNow() {
     <h4>2. Raw footage</h4>
     <label class="drop" data-drop="clips"><input type="file" multiple accept="video/*,image/*,audio/*" data-clipfiles hidden>
       <b>Drop your clips here</b><span>or click to choose them · hooks, demo, CTA, pictures: everything at once</span></label>
+    <button type="button" class="ghost" data-taddfolder style="align-self:flex-start">📁 Add a folder (screen recordings, pictures…)</button><input type="file" webkitdirectory multiple hidden data-folderpick>
+    ${(T.folders || []).length ? `<div class="tfolders">${T.folders.map((F, fi) => { const done = F.files.filter(c => c.up >= 1).length, bad = F.files.filter(c => c.err).length, size = F.files.reduce((a, c) => a + (c.size || 0), 0);
+      return `<div class="tfold"><button type="button" class="tcx" data-tfdelf="${fi}" aria-label="Remove folder ${esc(F.name)}" title="Remove this folder">×</button>
+        <div class="tfh"><span class="ficon" aria-hidden="true">📁</span><div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1"><b>${esc(F.name)}</b>
+          <span class="hint">${F.files.length} ${F.files.length === 1 ? "file" : "files"} · ${kb(size)}${done < F.files.length ? ` · ${done} of ${F.files.length} uploaded` : " · uploaded ✓"}${bad ? ` · <span class="tneed">${bad} failed <button type="button" class="linkish" data-tfretry="${fi}">Try again</button></span>` : ""}</span>
+          ${done < F.files.length ? `<span class="prog"><i data-fprog="${esc(F.id)}" style="width:${Math.round(folderProgress(F) * 100)}%"></i></span>` : ""}</div>
+          ${T.refs.length > 1 ? `<select class="tsel sm" data-tfref="${fi}" aria-label="Which videos use this folder"><option value="-1" ${F.ref === -1 ? "selected" : ""}>For all videos</option>${T.refs.map((r, i) => `<option value="${i}" ${F.ref === i ? "selected" : ""}>Only ${esc(r.name)}</option>`).join("")}</select>` : ""}</div>
+        <details ${F.open ? "open" : ""} data-tfopen="${fi}"><summary>Show the files</summary><ul class="flist">${F.files.map(c => `<li>${esc(c.name)} <span class="hint">${kb(c.size || 0)}</span>${c.err ? ` <span class="tneed">failed</span>` : ""}</li>`).join("")}</ul></details></div>`; }).join("")}</div>` : ""}
     ${T.clips.length ? `<div class="tclips">${T.clips.map(clipTag).join("")}</div>` : `<p class="hint">Each Hook becomes its own video.${T.refs.some(r => (r.savedClips || []).length) ? " Saved demo and CTA clips are added for you, so new clips start as Hook." : ""}</p>`}
     <div class="tfoot"><span class="${needs.length ? "tneed" : "hint"}">${needs.length ? "Still needs: " + esc(needs.join(", ")) : "Ready"}</span>
       <button type="button" class="bgo" data-tcreate ${needs.length ? "disabled" : ""}>Create ticket · ${n} ${n === 1 ? "video" : "videos"}</button></div>
@@ -1166,6 +1192,43 @@ function tSync(e) {
 }
 // clips dropped into the ticket: upload each one straight away
 const clipFiles = {};
+// ---------- folders (screen recordings, assets…) that go to the editor as one folder ----------
+const folderFiles = {};
+const SKIPF = /^(\.|~\$|thumbs\.db$|desktop\.ini$)/i;
+async function readDir(entry, path = "") {
+  const out = [], reader = entry.createReader();
+  for (;;) { const batch = await new Promise((ok, bad) => reader.readEntries(ok, bad)); if (!batch.length) break;
+    for (const en of batch) {
+      if (SKIPF.test(en.name)) continue;
+      if (en.isDirectory) out.push(...await readDir(en, path + en.name + "/"));
+      else { const f = await new Promise(ok => en.file(ok, () => ok(null))); if (f) out.push({f, path: path + en.name}); }
+    } }
+  return out;
+}
+async function tAddFolderEntry(entry) {
+  const list = await readDir(entry).catch(() => []);
+  tAddFolder(entry.name, list);
+}
+function tAddFolder(name, list) {
+  if (!T) return;
+  if (!list.length) { toast(`“${name}” is empty`); return; }
+  T.folders ??= [];
+  const F = {id: "d" + Math.random().toString(36).slice(2, 10), name, ref: -1, open: false, files: []};
+  for (const {f, path} of list) { const c = {id: "f" + Math.random().toString(36).slice(2, 10), name: path, size: f.size, mime: f.type, up: 0}; F.files.push(c); folderFiles[c.id] = f; }
+  T.folders.push(F); drawTicket();
+  F.files.forEach(c => tUploadFolderFile(F, c));
+}
+async function tUploadFolderFile(F, c) {
+  c.err = ""; c.up = 0.001;
+  try {
+    const r = await ebUpload(folderFiles[c.id], p => { c.up = Math.min(p, 0.999); const el = document.querySelector(`[data-fprog="${F.id}"]`); if (el) el.style.width = Math.round(folderProgress(F) * 100) + "%"; }, () => !!F.cancelled);
+    if (F.cancelled) return;
+    c.key = r.id; c.url = ebFileUrl(r.id); c.up = 1; delete folderFiles[c.id];
+  } catch (e) { if (F.cancelled) return; c.err = e.message || "Upload failed"; }
+  if (T && (T.folders || []).includes(F)) drawTicket();
+}
+const folderProgress = F => { const tot = F.files.reduce((a, c) => a + (c.size || 1), 0); return F.files.reduce((a, c) => a + (c.size || 1) * Math.min(1, c.up || 0), 0) / tot; };
+const kb = n => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e6 ? Math.round(n / 1e6) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB";
 function tAddFiles(files) {
   if (!T) return;
   for (const f of files) {
@@ -1266,7 +1329,8 @@ async function tCreate() {
   try {
     const notion = safeUrl(T.notion);
     if (notion && !camp(T.campaign).notion) db.doc("campaigns/" + T.campaign).update({notion}).catch(() => {});
-    await db.doc("tickets/" + tid).set({campaign: T.campaign, batch: T.batch, folder: safeUrl(T.folder), notion, refs, clips: T.clips, created: new Date(now).toISOString()});
+    const folders = (T.folders || []).map(F => ({id: F.id, name: F.name, ref: F.ref, files: F.files.filter(c => c.url).map(({name, url, size, mime}) => ({name, url, size: size || 0, mime: mime || ""}))}));
+    await db.doc("tickets/" + tid).set({campaign: T.campaign, batch: T.batch, folder: safeUrl(T.folder), notion, refs, clips: T.clips, folders, created: new Date(now).toISOString()});
     const count = {};
     for (const c of T.clips.filter(c => c.tag === "hook" || c.tag === "hookdemo")) {
       const r = refs[c.ref] || refs[0];
@@ -1339,7 +1403,8 @@ function brief(v) {
   const hook = t.clips.find(c => c.id === v.hookClip);
   const seen = new Set();
   const other = mine.filter(c => c.tag && c.tag !== "hook" && c.tag !== "hookdemo" && c.tag !== "skip").concat(r.savedClips || []).filter(c => !seen.has(c.id) && seen.add(c.id));
-  return {ref: r, lines: out, hook, other, types: r.types, notion: safeUrl(r.notion) || safeUrl(t.notion) || safeUrl(camp(v.campaign).notion)};
+  const folders = (t.folders || []).filter(F => F.ref === -1 || F.ref === (v.refIndex || 0));
+  return {ref: r, lines: out, hook, other, folders, tid: v.ticketId, types: r.types, notion: safeUrl(r.notion) || safeUrl(t.notion) || safeUrl(camp(v.campaign).notion)};
 }
 
 // ---------- "Fix it" ----------
@@ -1358,6 +1423,7 @@ function openFix(id, coach) {
 }
 
 // ---------- events ----------
+document.addEventListener("toggle", e => { const d = e.target; if (d.dataset?.tfopen !== undefined && T && T.folders[+d.dataset.tfopen]) T.folders[+d.dataset.tfopen].open = d.open; }, true);
 // watch a clip right here instead of downloading it
 document.addEventListener("click", e => {
   const a = e.target.closest?.("[data-play]"); if (!a || !a.dataset.play) return;
@@ -1406,6 +1472,9 @@ document.addEventListener("click", async e => {
   if (t.dataset.tdelref) { T.refs.splice(+t.dataset.tdelref, 1); if (!T.refs.length) T.refs.push(newRef(1)); T.clips.forEach(c => { if (c.ref >= T.refs.length) c.ref = 0; }); drawTicket(); }
   if (t.dataset.tclearref) { const r = T.refs[+t.dataset.tclearref]; r.asset = ""; r.assetName = ""; drawTicket(); }
   if (t.dataset.ttype) { const [ri, ty] = t.dataset.ttype.split("|"); const r = T.refs[+ri]; r.types = r.types.includes(ty) ? r.types.filter(x => x !== ty) : [...r.types, ty]; drawTicket(); }
+  if (t.dataset.taddfolder !== undefined && T) { document.querySelector("[data-folderpick]")?.click(); return; }
+  if (t.dataset.tfdelf !== undefined && T) { const F = T.folders[+t.dataset.tfdelf]; if (F) { F.cancelled = true; F.files.forEach(c => delete folderFiles[c.id]); T.folders.splice(+t.dataset.tfdelf, 1); drawTicket(); } return; }
+  if (t.dataset.tfretry !== undefined && T) { const F = T.folders[+t.dataset.tfretry]; if (F) F.files.filter(c => c.err && folderFiles[c.id]).forEach(c => tUploadFolderFile(F, c)); drawTicket(); return; }
   if (t.dataset.tclipdel !== undefined && T) { const c = T.clips[+t.dataset.tclipdel]; if (c) { c.cancelled = true; delete clipFiles[c.id]; T.clips.splice(+t.dataset.tclipdel, 1); drawTicket(); } return; }
   if (t.dataset.retry !== undefined) { const c = T.clips[+t.dataset.retry]; if (c && clipFiles[c.id]) { tUpload(c); drawTicket(); } else if (c) { T.clips.splice(+t.dataset.retry, 1); drawTicket(); } }
   if (t.dataset.tformat) useFormat(t.dataset.tformat);
@@ -1464,6 +1533,14 @@ document.addEventListener("change", async e => {
     return;
   }
   if (T && e.target.dataset?.tsave !== undefined) { T.refs[+e.target.dataset.tsave].save = e.target.checked; return; }
+  if (e.target.dataset?.folderpick !== undefined && T) {
+    const fs = [...e.target.files].filter(f => !SKIPF.test(f.name)); e.target.value = "";
+    if (!fs.length) return;
+    const top = (fs[0].webkitRelativePath || fs[0].name).split("/")[0];
+    tAddFolder(top, fs.map(f => ({f, path: (f.webkitRelativePath || f.name).split("/").slice(1).join("/") || f.name})));
+    return;
+  }
+  if (e.target.dataset?.tfref !== undefined && T) { const F = T.folders[+e.target.dataset.tfref]; if (F) F.ref = +e.target.value; return; }
   if (e.target.dataset?.clipfiles !== undefined) { tAddFiles([...e.target.files]); e.target.value = ""; return; }
   if (e.target.dataset?.editfile !== undefined) { editUpload(e.target.files[0]); e.target.value = ""; return; }
   if (e.target.id === "aFile") { addUpload(e.target.files[0]); return; }
