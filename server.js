@@ -13,7 +13,7 @@ const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 
 const PORT = process.env.PORT || 3000;
 const PART = 16 * 1024 * 1024;                 // upload part size: 16 MB
-const COLLS = new Set(["campaigns", "videos", "tickets", "formats", "shares", "meta"]);
+const COLLS = new Set(["campaigns", "videos", "tickets", "formats", "shares", "meta", "feedback"]);
 
 // ---------- database ----------
 let pool;
@@ -163,9 +163,16 @@ app.get("/api/sync", need(), async (req, res) => {
 });
 // write one document: op = set | update | delete | add
 app.post("/api/doc", need(), async (req, res) => {
-  const { coll, id: givenId, op, data } = req.body || {};
+  let { coll, id: givenId, op, data } = req.body || {};
   if (!COLLS.has(coll)) return res.status(400).json({ error: "Unknown collection." });
-  if (req.user.role !== "owner" && !(coll === "videos" && op === "update")) return res.status(403).json({ error: "Only Marcel can do that." });
+  // editors may update videos and send ideas/bugs; everything else is Marcel's
+  const editorOk = (coll === "videos" && op === "update") || (coll === "feedback" && op === "add");
+  if (req.user.role !== "owner" && !editorOk) return res.status(403).json({ error: "Only Marcel can do that." });
+  if (coll === "feedback" && op === "add") {
+    const text = String((data || {}).text || "").trim().slice(0, 3000);
+    if (!text) return res.status(400).json({ error: "Write something first." });
+    data = { text, kind: (data || {}).kind === "bug" ? "bug" : "idea", by: req.user.name || req.user.email, at: new Date().toISOString(), done: false };
+  }
   const id = op === "add" ? newId() : String(givenId || "");
   if (!id || id.length > 80) return res.status(400).json({ error: "Missing id." });
   const p = await db();
@@ -266,7 +273,8 @@ app.get("/api/poster/pipeline", posterAuth, async (req, res) => {
     out[name] ??= { editing: 0, review: 0, ready: 0 };
     out[name][stage]++;
   }
-  res.json({ campaigns: out });
+  const fb = (await p.query("SELECT data FROM docs WHERE coll = 'feedback' AND deleted = FALSE")).rows.filter(r => !JSON.parse(r.data).done).length;
+  res.json({ campaigns: out, feedback: fb });
 });
 // the Poster tells us how many days of posts each campaign has left (scheduled + waiting in Posting)
 app.post("/api/poster/runway", posterAuth, async (req, res) => {

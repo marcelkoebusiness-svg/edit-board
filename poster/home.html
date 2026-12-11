@@ -92,6 +92,16 @@ main{position:relative;max-width:1400px;margin:0 auto;padding:34px max(3vw,16px)
   .eb .tiles a:first-child{background:var(--hot);color:var(--hotink)}
   :root[data-theme=dark] .eb .tiles a:first-child{box-shadow:inset 0 0 0 1px rgba(255,170,60,.4)}
   .eb .tiles a span{font-weight:400;font-size:14px;color:var(--mid)}
+  .viral{grid-column:1/-1;display:flex;flex-direction:column;gap:16px}
+  .vstats{display:flex;gap:28px;flex-wrap:wrap}.vstats div{display:flex;flex-direction:column}.vstats b{font-size:34px;line-height:1.1}.vstats span{font-size:13px;color:var(--mid)}
+  .vgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px}@media (max-width:760px){.vgrid{grid-template-columns:1fr}}
+  .vtop{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .vtop li{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:12px;border:1px solid var(--cardline)}
+  .vtop .rk{width:24px;font-weight:700;color:var(--mid);text-align:center}.vt{display:flex;flex-direction:column;min-width:0;flex:1}.vt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vt span{font-size:12px;color:var(--mid)}
+  .vv{font-size:20px}.vtop li.v10 .vv{color:var(--good)}.vtop li.v100{border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}.vtop li.v100 .vv{color:var(--good)}
+  .vacc{display:flex;flex-direction:column;gap:12px}.arow{display:flex;flex-direction:column;gap:4px}.atop{display:flex;justify-content:space-between}
+  .abar{height:8px;border-radius:999px;background:color-mix(in srgb,var(--mid) 18%,transparent);overflow:hidden}.abar i{display:block;height:100%;background:var(--good);border-radius:999px}
+  .fbline{display:block;font-weight:700;color:var(--warn);text-decoration:none;margin-top:8px}
   .camps{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
   .camp{border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:10px;animation-delay:.14s}
   .camp:hover{transform:translateY(-2px);transition:transform .2s}
@@ -132,10 +142,17 @@ main{position:relative;max-width:1400px;margin:0 auto;padding:34px max(3vw,16px)
       <a href="https://edit-board-production.up.railway.app">Your turn<span>Review what your editor sent</span></a>
       <a href="https://edit-board-production.up.railway.app">New ticket<span>Send footage to edit</span></a>
     </div>
+    <a class="fbline" id="fbline" href="https://edit-board-production.up.railway.app" hidden></a>
     <span class="sm" style="font-family:'JetBrains Mono',monospace;font-size:12px">edit-board-production.up.railway.app</span>
   </section>
 
   <section class="camps" id="camps" aria-label="Campaigns"></section>
+
+  <section class="card viral" aria-label="What went viral">
+    <div class="row" style="justify-content:space-between;gap:12px"><b style="font-size:20px">What went viral</b><span class="sm">last 30 days</span></div>
+    <div class="vstats" id="vstats"></div>
+    <div class="vgrid"><ol class="vtop" id="vtop"></ol><div class="vacc" id="vacc"></div></div>
+  </section>
   <p class="foot" id="foot"></p>
 </main>
 
@@ -177,6 +194,14 @@ function draw(D) {
       <div class="bar"><i style="width:${pct}%;${togo && !c.done ? "background:var(--bad)" : ""}"></i></div>
       <span class="sm">${togo ? "Tap to drop videos and schedule" : "All posts for today are scheduled"}</span></a>`;
   }).join("");
+  const fl = $("#fbline"); fl.hidden = !D.feedback; fl.textContent = `💬 ${D.feedback} ${D.feedback === 1 ? "idea or bug" : "ideas or bugs"} from your editors →`;
+  const V = D.viral || {top: [], accounts: []};
+  $("#vstats").innerHTML = `<div><b class="num">${V.over100k || 0}</b><span>over 100k</span></div><div><b class="num">${V.over10k || 0}</b><span>over 10k</span></div><div><b class="num">${V.top.length ? fmt(V.top[0].views) : "–"}</b><span>best video</span></div>`;
+  $("#vtop").innerHTML = V.top.length ? V.top.map((p, i) => `<li class="${p.views >= 100000 ? "v100" : p.views >= 10000 ? "v10" : ""}"><span class="rk">${i + 1}</span><div class="vt"><b>${esc(p.file.replace(/\.(mp4|mov|m4v)$/i, ""))}</b><span>${esc(p.account && p.account.toLowerCase() !== p.campaign.toLowerCase() ? p.account + " · " + p.campaign : p.campaign)} · ${new Date(p.day).toLocaleDateString("en-GB", {day: "numeric", month: "short"})}</span></div><b class="vv num">${fmt(p.views)}</b></li>`).join("")
+    : `<li class="sm">${D.views_loading ? "Views are loading…" : "No views yet."}</li>`;
+  const maxA = Math.max(1, ...V.accounts.map(a => a.views));
+  $("#vacc").innerHTML = `<b class="sm" style="display:block;margin-bottom:8px">Views per account</b>` + V.accounts.map(a => `<div class="arow"><div class="atop"><b>${esc(a.name)}</b><span class="num">${fmt(a.views)}</span></div>
+    <div class="abar"><i style="width:${Math.round(a.views / maxA * 100)}%"></i></div><span class="sm">${a.posts} posts · best ${fmt(a.best)}</span></div>`).join("");
   const bad = D.campaigns.filter(c => c.done < c.target).map(c => c.name);
   $("#foot").textContent = bad.length ? `Still to fill today: ${bad.join(", ")}.` : "Everything for today is scheduled.";
 }

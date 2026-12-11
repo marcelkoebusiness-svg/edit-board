@@ -223,7 +223,8 @@ def _eb_pipeline():
     try:
         req = urllib.request.Request(EDITBOARD + "/api/poster/pipeline", headers={"Authorization": "Bearer " + tok})
         with urllib.request.urlopen(req, timeout=8) as r:
-            _PIPE.update(at=time.time(), campaigns=json.load(r).get("campaigns", {}), error="")
+            j = json.load(r)
+            _PIPE.update(at=time.time(), campaigns=j.get("campaigns", {}), feedback=j.get("feedback", 0), error="")
     except Exception as e:  # noqa
         _PIPE.update(at=time.time(), error=str(e)[:200])
     return _PIPE
@@ -311,6 +312,16 @@ def home_data():
             elif 7 <= age < 14:
                 v_prev += p["views"]
     names = {c["id"]: c["name"] for c in D["campaigns"]}
+    # what went viral: best videos of the last 30 days, and views per account
+    recent = [p for p in D["posts"] if p["views"] is not None and 0 <= (t0 - engine.dt.date.fromisoformat(p["day"])).days < 30]
+    top = sorted(recent, key=lambda p: -p["views"])[:10]
+    accts = {}
+    for p in recent:
+        a = accts.setdefault(p["group"] or names.get(p["campaign"], "?"), {"name": p["group"] or names.get(p["campaign"], "?"), "campaign": names.get(p["campaign"], ""), "views": 0, "posts": 0, "best": 0})
+        a["views"] += p["views"]; a["posts"] += 1; a["best"] = max(a["best"], p["views"])
+    viral = {"top": [{"views": p["views"], "file": p["file"], "account": p["group"], "campaign": names.get(p["campaign"], ""), "day": p["day"]} for p in top],
+             "accounts": sorted(accts.values(), key=lambda a: -a["views"]),
+             "over10k": sum(1 for p in recent if p["views"] >= 10000), "over100k": sum(1 for p in recent if p["views"] >= 100000)}
     camps = [{"id": c["id"], "name": c["name"], "done": per.get(c["id"], 0), "target": c["target"]} for c in D["campaigns"]]
     key = engine.load_key()
     s = engine.load_settings()
@@ -318,7 +329,8 @@ def home_data():
     return {"now": now.isoformat(), "today": today, "campaigns": camps,
             "next": {"time": nxt[0].strftime("%H:%M"), "day": nxt[0].date().isoformat(), "campaign": names.get(nxt[1], "")} if nxt else None,
             "views": v_now if have_views else None, "views_prev": v_prev if have_views else None,
-            "views_loading": D.get("views_loading"), "zernio": bool(conn.get("ok"))}
+            "views_loading": D.get("views_loading"), "zernio": bool(conn.get("ok")), "viral": viral,
+            "feedback": int(_eb_pipeline().get("feedback", 0) or 0)}
 
 
 def posted_dir(cid, sub):

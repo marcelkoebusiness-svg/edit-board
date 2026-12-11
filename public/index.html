@@ -96,6 +96,8 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .tfold .tcx{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--mid);font-size:17px;line-height:1;cursor:pointer}.tfold .tcx:hover{color:#fff;background:var(--bad);border-color:var(--bad)}
 .tfh{display:flex;align-items:center;gap:10px;padding-right:34px}.pfold .tfh{padding-right:0}.ficon{font-size:26px}.tsel.sm{width:auto;font-size:13px;padding:6px 8px}.pfold a.bopen{text-decoration:none}
 .flist{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:13px;max-height:220px;overflow:auto}.tfold details summary,.pfold details summary{cursor:pointer;font-size:13px;color:var(--mid)}
+.fbbtn{border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;border-radius:12px;padding:9px 14px;min-height:42px;cursor:pointer}
+.fbbox{gap:10px}.fbrow{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:10px}.fbrow .lbl{flex:none;font-size:12px}.fbt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;white-space:pre-wrap}.fbt small{color:var(--mid);font-size:12px}
 .prlist{display:flex;flex-direction:column;gap:8px}.prrow{position:relative;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .prrow .flag{position:static;flex:none}.prrow.on{border-color:var(--bad)}.prt{display:flex;flex-direction:column;min-width:0;flex:1}.prt span{font-size:13px;color:var(--mid)}
 .prd{font-size:13px;color:var(--mid);white-space:nowrap}.prd.hot{color:var(--bad);font-weight:700}
@@ -209,6 +211,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
     <h1 class="turn" id="turn">Your turn</h1>
     <div class="sw" id="sw" role="group" aria-label="Test as" hidden><button type="button" data-role="me" aria-pressed="true">Me</button><button type="button" data-role="editor" aria-pressed="false">Editor</button></div>
     <button type="button" class="prbtn" id="prBtn" hidden>⚑ Priorities</button>
+    <button type="button" class="fbbtn" id="fbBtn" hidden>💬 Idea or bug?</button>
     <button type="button" class="newt" id="addBtn" hidden>+ New editing ticket</button>
   </div>
   <p id="status" class="who" hidden></p>
@@ -388,7 +391,7 @@ const safeUrl = u => { const t = String(u || "").trim(); return /^https:\/\//i.t
 const H = 3600e3, DAY = 24 * H;
 let db = null, me = {owner: false}, viewAsEditor = false;
 let camps = [], vids = [], pick = "all", openId = null, showList = null, expanded = {};
-let loaded = {c: false, v: false}, tickets = {}, formats = {}, shares = {}, runway = {};
+let loaded = {c: false, v: false}, tickets = {}, formats = {}, shares = {}, runway = {}, feedback = [];
 
 const OPEN = ["todo", "editing", "review", "revision"];
 function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2400); }
@@ -470,7 +473,7 @@ async function shareLink(l) {
 }
 function render() {
   const R = reviewer();
-  $("#sw").hidden = !me.owner; $("#prBtn").hidden = !me.owner;
+  $("#sw").hidden = !me.owner; $("#prBtn").hidden = !me.owner; $("#fbBtn").hidden = me.owner;
   $("#posterLinks").hidden = !me.owner;
   $("#pbar b").textContent = me.owner ? "Poster" : "Edit board";
   if (!me.owner) $("#pbar .brand").removeAttribute("href");
@@ -528,6 +531,10 @@ function render() {
     $("#quiet").innerHTML = `Waiting for Marcel: ${waiting} · Done this week: ${week}${waitingDemo ? ` · Waiting for a demo: ${waitingDemo}` : ""}`;
   }
   $("#turn").textContent = `Your turn: ${mine}`;
+  const openFb = me.owner ? feedback.filter(f => !f.done) : [];
+  if (me.owner && !viewAsEditor && openFb.length) html = `<div class="big fbbox"><span class="nm">From your editors (${openFb.length})</span>
+    ${openFb.map(f => `<div class="fbrow"><span class="lbl ${f.kind === "bug" ? "red" : "grey"}">${f.kind === "bug" ? "BUG" : "IDEA"}</span><div class="fbt"><span>${esc(f.text)}</span><small>${esc(f.by || "")} · ${esc(ago(Date.now() - new Date(f.at).getTime()))} ago</small></div>
+      <button type="button" class="ghost" data-fbdone="${esc(f.id)}">✓ Done</button></div>`).join("")}</div>` + (html || "");
   $("#simple").innerHTML = html || `<div class="big"><span class="nm">Nothing to do right now.</span><span class="tl">New videos show up here by themselves.</span></div>`;
   if (openId && !panelBusy()) renderPanel();
 }
@@ -813,6 +820,16 @@ function openPriorities() {
     <p class="hint">This is the order your editor works in. Flag ⚑ a batch to put it at the top. Campaigns that run out of posts within ${URGENT} days (from the Poster's calendar) move up by themselves.</p>
     <div class="prlist">${gs.length ? gs.map(row).join("") : `<p class="empty">Nothing to edit right now.</p>`}</div></div>`;
   $("#veil").hidden = false;
+}
+function openFeedback() {
+  openId = null;
+  $("#veil").innerHTML = `<div class="panel center" role="dialog" aria-modal="true" aria-labelledby="fbh">
+    <div class="ph"><h2 id="fbh">Idea or bug?</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <p class="hint">Something that could work better, or something that's broken? Marcel sees it on his dashboard.</p>
+    <div class="row" role="radiogroup" aria-label="What is it"><label class="check"><input type="radio" name="fbk" value="idea" checked> Idea to make it better</label><label class="check"><input type="radio" name="fbk" value="bug"> Something is broken</label></div>
+    <label class="f">What is it?<textarea id="fbText" rows="5" placeholder="e.g. When I open a video on my phone, the Download button is hidden"></textarea></label>
+    <button type="button" class="bgo" data-fbsend>Send to Marcel</button></div>`;
+  $("#veil").hidden = false; setTimeout(() => $("#fbText")?.focus(), 50);
 }
 function openAdd(mode) {
   addFile = {};
@@ -1466,6 +1483,15 @@ document.addEventListener("click", async e => {
   else if (t.dataset.act) act(t.dataset.act).catch(() => {});
   if (t.id === "addBtn") openTicket();
   if (t.id === "prBtn") openPriorities();
+  if (t.id === "fbBtn") openFeedback();
+  if (t.dataset.fbsend !== undefined) {
+    const text = ($("#fbText").value || "").trim(); if (!text) { toast("Write what it is first"); return; }
+    t.disabled = true;
+    try { await db.collection("feedback").add({text, kind: document.querySelector("input[name=fbk]:checked")?.value || "idea"}); closePanel(true); toast("Sent to Marcel. Thanks!"); }
+    catch (e) { t.disabled = false; toast("Couldn't send it. Try again."); }
+    return;
+  }
+  if (t.dataset.fbdone) { try { await db.doc("feedback/" + t.dataset.fbdone).update({done: true, doneAt: new Date().toISOString()}); toast("Marked as done"); } catch { toast("Couldn't save. Try again."); } return; }
   if (t.dataset.flag) { await toggleFlag(t.dataset.flag.split(",")); if (prOpen) openPriorities(); return; }
   if (t.id === "lookBtn") { const L = document.documentElement.dataset.look === "night" ? "day" : "night"; document.documentElement.dataset.look = L; try { localStorage.setItem("eb.look", L); } catch (e) {} }
   if (t.dataset.taddref !== undefined) { T.refs.push(newRef(T.refs.length + 1)); drawTicket(); }
@@ -1575,6 +1601,7 @@ render();
     if (!s.metadata.fromCache) done("c");
     if (!openId || !document.querySelector(".panel :focus")) render();
   }, () => { clearTimeout(timer); status("The board's data isn't available right now."); });
+  db.collection("feedback").onSnapshot(s => { feedback = s.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => (b.at || "").localeCompare(a.at || "")); if (loaded.v) render(); }, () => {});
   db.collection("meta").onSnapshot(s => { const d = s.docs.find(x => x.id === "runway"); runway = d ? d.data().campaigns || {} : {}; if (loaded.v) render(); }, () => {});
   db.collection("shares").onSnapshot(s => { shares = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); }, () => {});
   db.collection("formats").onSnapshot(s => { formats = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (T && !document.activeElement?.matches?.(".tpanel input, .tpanel textarea")) drawTicket(); }, () => {});
