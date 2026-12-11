@@ -1232,6 +1232,7 @@ def fetch_views(key, oldest_day=None, force=False):
     # Zernio lists one item per platform (Instagram, TikTok, YouTube…) with the same latePostId:
     # add them up, so a post's views are the total over all its platforms
     per_post, seen = {}, set()
+    meta = dict(cache.get("meta") or {})   # post id -> {"thumb": cover picture, "url": link to the post, "plat": {platform: views}}
     try:
         page = 1
         while page <= 50:
@@ -1242,6 +1243,17 @@ def fetch_views(key, oldest_day=None, force=False):
                 if v is None:
                     continue
                 own = str(it.get("_id") or it.get("id") or "")
+                par = str(it.get("latePostId") or it.get("postId") or own)
+                if par:
+                    m = meta.setdefault(par, {})
+                    th = it.get("thumbnailUrl") or ((it.get("mediaItems") or [{}])[0] or {}).get("thumbnailUrl") or ""
+                    if th and not m.get("thumb"):
+                        m["thumb"] = th
+                    plat, u = it.get("platform") or "", it.get("platformPostUrl") or ""
+                    if u and (plat == "tiktok" or not m.get("url")):
+                        m["url"] = u
+                    if plat:
+                        m.setdefault("plat", {})[plat] = v
                 if own:
                     views[own] = v
                 parent = str(it.get("latePostId") or it.get("postId") or "")
@@ -1257,7 +1269,7 @@ def fetch_views(key, oldest_day=None, force=False):
                 break
             page += 1
         views.update(per_post)
-        cache = {"views": views, "updated": dt.datetime.now().isoformat(timespec="seconds"), "error": None}
+        cache = {"views": views, "meta": meta, "updated": dt.datetime.now().isoformat(timespec="seconds"), "error": None}
     except ZernioError as e:
         msg = str(e)
         if "402" in msg or "analytics_addon" in msg:
