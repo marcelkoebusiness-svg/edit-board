@@ -644,16 +644,19 @@ function renderFull() {
 }
 // don't redraw the open video while someone is typing or ticking in it
 function panelBusy() {
-  return panelBusyHook || [...document.querySelectorAll(".panel input, .panel textarea")].some(i => i === document.activeElement || (i.type === "checkbox" ? i.classList.contains("ck") && i.checked : i.value));
+  return panelBusyHook || fixFiles.length > 0 || [...document.querySelectorAll(".panel input, .panel textarea")].some(i => i === document.activeElement || (i.type === "checkbox" ? i.classList.contains("ck") && i.checked : i.value));
 }
 
 // ---------- one video ----------
 let fixOpen = false;
+let fixFor = null, fixFiles = [];
 function renderPanel() {
   if (fixOpen) return;
+  if (fixFor !== openId) { fixFiles.forEach(f => f.gone = true); fixFiles = []; fixFor = openId; }
   const old = $("#veil .panel"), top = old ? old.scrollTop : 0;
   renderPanelNow();
   const nw = $("#veil .panel"); if (nw && old) nw.scrollTop = top;
+  drawFixFiles();
 }
 function renderPanelNow() {
   const v = vids.find(x => x.id === openId);
@@ -679,6 +682,8 @@ function renderPanelNow() {
   } else if (v.status === "review" && R) {
     act = `<div class="box"><b>Your decision on v${v.version}</b>
       <label class="f">What should change? (only for a revision)<textarea id="noteIn" rows="3"></textarea></label>
+      <label class="drop" data-drop="fixfiles" id="fixDrop"><input type="file" multiple hidden id="fixFile"><b>Add a file for the editor (optional)</b><span>a reference, a logo, a sound… drop it here or click</span></label>
+      <div class="fixfiles" id="fixList"></div>
       <label class="row" style="align-items:center;gap:8px"><input type="checkbox" id="toList" style="width:20px;height:20px"> Also add this to the ${esc(campName(v.campaign))} checklist</label>
       <div class="row"><button type="button" class="go" data-act="approve">Good</button><button type="button" class="alt" data-act="revise">Fix it (write what above)</button></div>
       <span class="hint">A revision goes back to the editor, due in 24 hours.</span></div>`;
@@ -1433,7 +1438,7 @@ function brief(v) {
 
 // ---------- "Fix it" ----------
 // files Marcel adds to a "Fix it" (a reference, a logo, a sound…)
-let fixFiles = [];
+// (fixFiles is declared next to renderPanel)
 function drawFixFiles() {
   const el = $("#fixList"); if (!el) return;
   el.innerHTML = fixFiles.map((f, i) => `<div class="ffrow"><span class="ffn">${esc(f.name)}</span>${f.url ? `<span class="ok">✓</span>` : f.err ? `<span class="tneed">failed</span>` : `<span class="prog"><i style="width:${Math.round((f.p || 0) * 100)}%"></i></span>`}<button type="button" class="tcx" data-ffdel="${i}" aria-label="Remove ${esc(f.name)}">×</button></div>`).join("");
@@ -1448,7 +1453,7 @@ function addFixFiles(list) {
 }
 function openFix(id, coach) {
   const v = vids.find(x => x.id === id); if (!v) return;
-  fixFiles = [];
+  fixFiles = []; fixFor = id;
   openId = id; fixOpen = true;
   $("#veil").className = "veil mid";
   $("#veil").innerHTML = `<div class="panel center" role="dialog" aria-modal="true" aria-label="What needs fixing">
