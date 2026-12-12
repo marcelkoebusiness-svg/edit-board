@@ -997,6 +997,11 @@ def archive_posted(keep_days=1, limit=None):
         return {"moved": 0, "error": "no_token" if not tok else "busy"}
     moved, freed, err = 0, 0, ""
     try:
+        if shutil.disk_usage(engine.ROOT).free < 300e6:   # a full disk can't even write the list: drop the preview cache first
+            tdir = os.path.join(engine.ROOT, "app", "thumbs")
+            if os.path.isdir(tdir):
+                shutil.rmtree(tdir, ignore_errors=True)
+                os.makedirs(tdir, exist_ok=True)
         lst = load_archive()
         today = engine.dt.date.today()
         roots = [("airlearn", engine.POSTED)]
@@ -1085,7 +1090,7 @@ def disk_report():
 
 
 def cleanup_loop():
-    """Online the disk is paid per GB: posted videos and the Bin are emptied after 7 days."""
+    """Online the disk is small: posted videos go to R2 after a day and leave the disk after 2 days; the Bin is emptied after 7."""
     while True:
         try:
             clean_leftovers()
@@ -1096,11 +1101,12 @@ def cleanup_loop():
                     pd = os.path.join(PIECE_DIR, d)
                     if os.path.getmtime(pd) < time.time() - 86400:
                         shutil.rmtree(pd, ignore_errors=True)
-            dirs = [engine.POSTED, os.path.join(engine.ROOT, "Bin")]
+            dirs = [(engine.POSTED, 2), (os.path.join(engine.ROOT, "Bin"), 7)]
             cdir = os.path.join(engine.ROOT, "Campaigns")
             if os.path.isdir(cdir):
-                dirs += [os.path.join(cdir, d, "2 - Posted") for d in os.listdir(cdir)]
-            for d in dirs:
+                dirs += [(os.path.join(cdir, d, "2 - Posted"), 2) for d in os.listdir(cdir)]
+            for d, days in dirs:
+                cut = time.time() - days * 86400
                 for root, _, files in os.walk(d):
                     for f in files:
                         p = os.path.join(root, f)
