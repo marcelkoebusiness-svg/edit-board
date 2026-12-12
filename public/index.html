@@ -98,6 +98,8 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .flist{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:13px;max-height:220px;overflow:auto}.tfold details summary,.pfold details summary{cursor:pointer;font-size:13px;color:var(--mid)}
 .fbbtn{border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;border-radius:12px;padding:9px 14px;min-height:42px;cursor:pointer}
 .fbbox{gap:10px}.fbrow{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:10px}.fbrow .lbl{flex:none;font-size:12px}.fbt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;white-space:pre-wrap}.fbt small{color:var(--mid);font-size:12px}
+.fixfiles{display:flex;flex-direction:column;gap:6px}.ffrow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:6px 8px 6px 12px}.ffn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.ffrow .prog{width:90px}.ffrow .ok{color:#0f8a4a;font-weight:700}
+.ffrow .tcx{width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--mid);cursor:pointer}.fixatt{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:14px}
 .prlist{display:flex;flex-direction:column;gap:8px}.prrow{position:relative;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .prrow .flag{position:static;flex:none}.prrow.on{border-color:var(--bad)}.prt{display:flex;flex-direction:column;min-width:0;flex:1}.prt span{font-size:13px;color:var(--mid)}
 .prd{font-size:13px;color:var(--mid);white-space:nowrap}.prd.hot{color:var(--bad);font-weight:700}
@@ -665,7 +667,8 @@ function renderPanelNow() {
   } else if (["todo", "editing", "revision"].includes(v.status)) {
     const list = v.kind === "demo" ? [...(v.ref ? ["Looks like the reference"] : []), "Shows everything in the brief", ...checklist(v.campaign)] : [...(v.ref ? [`Matches the ${v.format || "format"} reference video`] : []), ...(v.demo ? [`Uses the demo: ${v.demo}`] : []), ...checklist(v.campaign)];
     const lastRev = v.status === "revision" ? (v.history || []).filter(h => h.kind === "revision").at(-1) : null;
-    act = `${lastRev ? `<div class="fixnote">FIX: ${esc(lastRev.text)}</div>` : ""}
+    const fileLinks = h => (h && h.files || []).map(f => `<a class="linkbtn" href="${esc(safeUrl(f.url))}" ${/^(video|image)\//.test(f.mime) || /\.(mov|mp4|m4v)$/i.test(f.name) ? `data-play="${esc(safeUrl(f.url))}" data-pname="${esc(f.name)}"` : ""} target="_blank" rel="noopener"><span>📎 ${esc(f.name)}</span><span>↗</span></a>`).join("");
+    act = `${lastRev ? `<div class="fixnote">FIX: ${esc(lastRev.text)}${(lastRev.files || []).length ? `<div class="fixatt"><b>Marcel added:</b>${fileLinks(lastRev)}</div>` : ""}</div>` : ""}
       <div class="step">1. Upload the edited video
         <label class="drop" data-drop="edit" id="editDrop"><input type="file" accept="video/*" data-editfile hidden>
           <b id="editLabel">${editUp.key && editUp.vid === v.id ? "✓ " + esc(editUp.name) : "Drop the edited video here"}</b><span id="editSub">${editUp.key && editUp.vid === v.id ? "Uploaded. Drop another file to replace it." : "or click to choose it"}</span>
@@ -693,7 +696,7 @@ function renderPanelNow() {
   const hist = (v.history || []).slice().reverse().map(h => {
     const when = new Date(h.at).toLocaleString("en-GB", {weekday: "short", hour: "2-digit", minute: "2-digit"});
     const lk = safeUrl(h.link) ? ` · <a href="${esc(safeUrl(h.link))}" target="_blank" rel="noopener">open v${h.v} ↗</a>` : "";
-    return `<li class="k-${esc(h.kind)}"><div><b>${esc(h.title)}</b> · ${esc(when)}${lk}${h.text ? `<p>${esc(h.text)}</p>` : ""}</div></li>`;
+    return `<li class="k-${esc(h.kind)}"><div><b>${esc(h.title)}</b> · ${esc(when)}${lk}${h.text ? `<p>${esc(h.text)}</p>` : ""}${(h.files || []).map(f => `<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">📎 ${esc(f.name)}</a>`).join(" ")}</div></li>`;
   }).join("");
   const ownerTools = me.owner ? `<label class="f">Campaign<select data-movevid="${esc(v.id)}">${camps.map(c => `<option value="${esc(c.id)}" ${c.id === v.campaign ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
     <div class="row" style="align-items:center">
@@ -790,10 +793,13 @@ async function act(what, quiet) {
   if (what === "coachok") { await save(v, {status: "done", doneAt: now}, {kind: "approved", title: "Coach approved: ready to post"}); if (!quiet) { toast("Ready to post"); closePanel(); } }
   if (what === "revise" || what === "coachno") {
     if (!note) { toast("Write what should change"); $("#noteIn").focus(); return; }
+    if (fixFiles.some(f => !f.url && !f.err)) { toast("Wait until your files have uploaded"); return; }
+    const files = fixFiles.filter(f => f.url).map(({name, url, size, mime}) => ({name, url, size: size || 0, mime: mime || ""}));
     const round = (v.round || 0) + 1, coach = what === "coachno";
     if ($("#toList")?.checked) await addToChecklist(v.campaign, note);
     await save(v, {status: "revision", round, due: new Date(Date.now() + DAY).toISOString()},
-      {kind: "revision", coach, title: coach ? `Coach wants changes (round ${round})` : `Revision ${round} requested`, text: note});
+      {kind: "revision", coach, title: coach ? `Coach wants changes (round ${round})` : `Revision ${round} requested`, text: note, files});
+    fixFiles = [];
     toast("Sent back to the editor"); closePanel();
   }
   if (what === "delete") {
@@ -1030,6 +1036,7 @@ document.addEventListener("drop", e => {
     return;
   }
   const files = [...(e.dataTransfer?.files || [])];
+  if (z && z.dataset.drop === "fixfiles") { if (files.length) addFixFiles(files); else toast("Drop the file itself, from Finder"); return; }
   if (z && z.dataset.drop === "hook") { if (files.length) changeHook(files[0]); else toast("Drop the video file itself, from Finder"); return; }
   if (z && z.dataset.drop === "demofile") { if (files.length) addUpload(files[0]); else toast("Drop the video file itself, from Finder"); return; }
   if (z && z.dataset.drop === "ref" && T) {
@@ -1425,14 +1432,31 @@ function brief(v) {
 }
 
 // ---------- "Fix it" ----------
+// files Marcel adds to a "Fix it" (a reference, a logo, a sound…)
+let fixFiles = [];
+function drawFixFiles() {
+  const el = $("#fixList"); if (!el) return;
+  el.innerHTML = fixFiles.map((f, i) => `<div class="ffrow"><span class="ffn">${esc(f.name)}</span>${f.url ? `<span class="ok">✓</span>` : f.err ? `<span class="tneed">failed</span>` : `<span class="prog"><i style="width:${Math.round((f.p || 0) * 100)}%"></i></span>`}<button type="button" class="tcx" data-ffdel="${i}" aria-label="Remove ${esc(f.name)}">×</button></div>`).join("");
+}
+function addFixFiles(list) {
+  for (const file of list) {
+    const f = {name: file.name, size: file.size, mime: file.type, p: 0}; fixFiles.push(f);
+    ebUpload(file, p => { f.p = p; const bars = document.querySelectorAll("#fixList .prog i"); drawFixFiles(); }, () => !!f.gone)
+      .then(r => { if (f.gone) return; f.url = ebFileUrl(r.id); drawFixFiles(); }).catch(() => { f.err = true; drawFixFiles(); });
+  }
+  drawFixFiles();
+}
 function openFix(id, coach) {
   const v = vids.find(x => x.id === id); if (!v) return;
+  fixFiles = [];
   openId = id; fixOpen = true;
   $("#veil").className = "veil mid";
   $("#veil").innerHTML = `<div class="panel center" role="dialog" aria-modal="true" aria-label="What needs fixing">
     <div class="ph"><h3>${coach ? "What does the coach want fixed?" : "What needs fixing?"}</h3><button type="button" class="x" data-close aria-label="Close">×</button></div>
     <span class="nm" style="font-size:18px;font-weight:700;color:var(--mid)">${esc(v.name)}</span>
     <textarea id="noteIn" class="bigin" rows="4" aria-label="What needs fixing"></textarea>
+    <label class="drop" data-drop="fixfiles" id="fixDrop"><input type="file" multiple hidden id="fixFile"><b>Add a file for the editor (optional)</b><span>a reference, a logo, a sound… drop it here or click</span></label>
+    <div class="fixfiles" id="fixList"></div>
     <label class="row" style="align-items:center;gap:8px;color:var(--mid)"><input type="checkbox" id="toList" checked style="width:20px;height:20px"> Remember this for next time (adds it to the checklist)</label>
     <button type="button" class="bno" data-act="${coach ? "coachno" : "revise"}">Send to editor</button></div>`;
   $("#veil").hidden = false;
@@ -1498,6 +1522,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.tdelref) { T.refs.splice(+t.dataset.tdelref, 1); if (!T.refs.length) T.refs.push(newRef(1)); T.clips.forEach(c => { if (c.ref >= T.refs.length) c.ref = 0; }); drawTicket(); }
   if (t.dataset.tclearref) { const r = T.refs[+t.dataset.tclearref]; r.asset = ""; r.assetName = ""; drawTicket(); }
   if (t.dataset.ttype) { const [ri, ty] = t.dataset.ttype.split("|"); const r = T.refs[+ri]; r.types = r.types.includes(ty) ? r.types.filter(x => x !== ty) : [...r.types, ty]; drawTicket(); }
+  if (t.dataset.ffdel !== undefined) { const f = fixFiles[+t.dataset.ffdel]; if (f) { f.gone = true; fixFiles.splice(+t.dataset.ffdel, 1); drawFixFiles(); } return; }
   if (t.dataset.taddfolder !== undefined && T) { document.querySelector("[data-folderpick]")?.click(); return; }
   if (t.dataset.tfdelf !== undefined && T) { const F = T.folders[+t.dataset.tfdelf]; if (F) { F.cancelled = true; F.files.forEach(c => delete folderFiles[c.id]); T.folders.splice(+t.dataset.tfdelf, 1); drawTicket(); } return; }
   if (t.dataset.tfretry !== undefined && T) { const F = T.folders[+t.dataset.tfretry]; if (F) F.files.filter(c => c.err && folderFiles[c.id]).forEach(c => tUploadFolderFile(F, c)); drawTicket(); return; }
@@ -1570,6 +1595,7 @@ document.addEventListener("change", async e => {
   if (e.target.dataset?.clipfiles !== undefined) { tAddFiles([...e.target.files]); e.target.value = ""; return; }
   if (e.target.dataset?.editfile !== undefined) { editUpload(e.target.files[0]); e.target.value = ""; return; }
   if (e.target.id === "aFile") { addUpload(e.target.files[0]); return; }
+  if (e.target.id === "fixFile") { addFixFiles([...e.target.files]); e.target.value = ""; return; }
   if (e.target.id === "hookFile") { changeHook(e.target.files[0]); return; }
   if (e.target.dataset?.tupref !== undefined) { tUploadRef(+e.target.dataset.tupref, e.target.files[0]); return; }
   if (tSync(e)) { drawTicket(); return; }
