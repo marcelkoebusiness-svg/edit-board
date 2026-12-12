@@ -510,6 +510,11 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path in ("/calendar", "/calendar/"):
                 with open(os.path.join(HERE, "calendar.html"), encoding="utf-8") as f:
                     self._send(200, f.read(), "text/html; charset=utf-8")
+            elif u.path == "/api/disk":
+                if q.get("clean"):
+                    freed = clean_leftovers(part_age=600, piece_age=1800)
+                    return self._json({"freed_mb": round(freed / 1e6), **disk_report()})
+                self._json(disk_report())
             elif u.path == "/api/calendar":
                 self._json(calendar_data(q.get("refresh") == "1"))
             elif u.path == "/api/campaigns":
@@ -610,6 +615,10 @@ class Handler(BaseHTTPRequestHandler):
                                                int(self.headers.get("Content-Length") or 0)))
             except ValueError as e:
                 return self._json({"error": str(e)}, 400)
+            except OSError as e:
+                clean_leftovers(part_age=600, piece_age=3600)
+                msg = "The Poster's storage is full." if getattr(e, "errno", 0) == 28 else f"Couldn't save the piece: {e}"
+                return self._json({"error": msg}, 507)
         if u.path == "/api/import-part":
             qs = parse_qs(u.query)
             try:
@@ -668,6 +677,8 @@ class Handler(BaseHTTPRequestHandler):
                                              inbox, (str(body.get("src") or "").strip()[:120] or None)))
                 except (ValueError, TypeError) as e:
                     self._json({"error": str(e)}, 400)
+                except OSError as e:
+                    self._json({"error": "The Poster's storage is full." if getattr(e, "errno", 0) == 28 else str(e)}, 507)
                 return
             if u.path == "/api/import-finish":
                 try:
@@ -955,10 +966,51 @@ def runway_loop():
         time.sleep(600)
 
 
+def clean_leftovers(part_age=1800, piece_age=6 * 3600):
+    """Uploads that were cut off leave .part files and pieces behind; on a 5 GB disk they fill it up."""
+    freed, now = 0, time.time()
+    for root, _, files in os.walk(engine.ROOT):
+        for f in files:
+            pth = os.path.join(root, f)
+            try:
+                if f.endswith(".part") and now - os.path.getmtime(pth) > part_age:
+                    freed += os.path.getsize(pth); os.remove(pth)
+            except OSError:
+                pass
+    if os.path.isdir(PIECE_DIR):
+        for d in os.listdir(PIECE_DIR):
+            pd = os.path.join(PIECE_DIR, d)
+            try:
+                if now - os.path.getmtime(pd) > piece_age:
+                    for r2, _, fs in os.walk(pd):
+                        freed += sum(os.path.getsize(os.path.join(r2, x)) for x in fs)
+                    shutil.rmtree(pd, ignore_errors=True)
+            except OSError:
+                pass
+    return freed
+
+
+def disk_report():
+    tot, used, free = shutil.disk_usage(engine.ROOT)
+    sizes = {}
+    for root, _, files in os.walk(engine.ROOT):
+        top = os.path.relpath(root, engine.ROOT).split(os.sep)[:3]
+        k = "/".join(top)
+        for f in files:
+            try:
+                sizes[k] = sizes.get(k, 0) + os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    big = sorted(sizes.items(), key=lambda x: -x[1])[:12]
+    return {"total_gb": round(tot / 1e9, 2), "used_gb": round(used / 1e9, 2), "free_gb": round(free / 1e9, 2),
+            "biggest": [[k, round(v / 1e6)] for k, v in big]}
+
+
 def cleanup_loop():
     """Online the disk is paid per GB: posted videos and the Bin are emptied after 7 days."""
     while True:
         try:
+            clean_leftovers()
             cut = time.time() - 7 * 86400
             if os.path.isdir(PIECE_DIR):        # half-finished uploads older than a day
                 for d in os.listdir(PIECE_DIR):

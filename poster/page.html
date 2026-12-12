@@ -996,7 +996,7 @@ async function addFiles(files, target) {
         const r = await fetch(`/api/upload-piece?id=${id}&i=${i}`, {method: "PUT", body: blob});
         const j = await r.json().catch(() => ({}));
         if (r.ok && !j.error) { U.sent += blob.size; if (CID === target) upShow(); return; }
-        if (r.status === 400 || r.status === 401) throw Object.assign(new Error(j.error || "Refused"), {final: true});
+        if (r.status === 400 || r.status === 401 || r.status === 507) throw Object.assign(new Error(j.error || "Refused"), {final: true});
       } catch (e) { if (e.final || t >= 9) throw e; }
       await new Promise(z => setTimeout(z, Math.min(30000, 2000 * 2 ** t)));
     }
