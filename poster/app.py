@@ -1108,7 +1108,7 @@ def cleanup_loop():
                             os.remove(p)
         except Exception:  # noqa
             pass
-        time.sleep(6 * 3600)
+        time.sleep(1800)
 
 
 def main():
