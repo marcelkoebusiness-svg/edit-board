@@ -100,6 +100,11 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .fbbox{gap:10px}.fbrow{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:10px}.fbrow .lbl{flex:none;font-size:12px}.fbt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;white-space:pre-wrap}.fbt small{color:var(--mid);font-size:12px}
 .fixfiles{display:flex;flex-direction:column;gap:6px}.ffrow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:6px 8px 6px 12px}.ffn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.ffrow .prog{width:90px}.ffrow .ok{color:#0f8a4a;font-weight:700}
 .ffrow .tcx{width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--mid);cursor:pointer}.fixatt{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:14px}
+.hipanel{width:min(760px,96vw)!important}.hiall{padding:14px}.hihead{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px;color:var(--mid);text-transform:uppercase;letter-spacing:.06em;padding:0 4px}
+.hirow{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}.hil{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px}.hil .thumb{width:40px;height:70px;flex:none}
+.hit{display:flex;flex-direction:column;gap:2px;min-width:0}.hit span{font-size:13px;color:var(--mid);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hit .hifix{color:var(--bad);white-space:normal}
+.hibox{padding:10px;min-height:86px;justify-content:center}.hibox b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.hibox.done{border-style:solid;border-color:#0f8a4a;background:color-mix(in srgb,#0f8a4a 10%,transparent)}.hibox.done b{color:#0f8a4a}.hibox.bad{border-color:var(--bad)}
+.hibox .prog{width:80%}.hicl{gap:6px}.hibtn{margin-left:auto;flex:none}
 .prlist{display:flex;flex-direction:column;gap:8px}.prrow{position:relative;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .prrow .flag{position:static;flex:none}.prrow.on{border-color:var(--bad)}.prt{display:flex;flex-direction:column;min-width:0;flex:1}.prt span{font-size:13px;color:var(--mid)}
 .prd{font-size:13px;color:var(--mid);white-space:nowrap}.prd.hot{color:var(--bad);font-weight:700}
@@ -523,7 +528,8 @@ function render() {
         <div class="bside">${me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : ""}<button type="button" class="bopen" data-open="${esc(v.id)}">Open</button></div></div></div>`; }
       const anyFix = l.some(v => v.status === "revision"), anyPrio = l.some(v => v.priority), first = l.slice().sort((a, b) => a.due.localeCompare(b.due))[0];
       return `<div class="big ${anyFix ? "red" : anyPrio ? "blk" : ""}"><div class="row1"><div style="display:flex;flex-direction:column;gap:6px;min-width:0">
-        <span class="nm">${esc(gTitle(l))}</span><span class="tl ${isLate(first) ? "late" : ""}">${esc(gSub(l))} · ${esc(left(first))}</span></div></div>
+        <span class="nm">${esc(gTitle(l))}</span><span class="tl ${isLate(first) ? "late" : ""}">${esc(gSub(l))} · ${esc(left(first))}</span></div>
+        ${hiVids(k).length > 1 ? `<button type="button" class="bopen hibtn" data-handin="${esc(k)}">⬆ Hand in all edits</button>` : ""}</div>
         <div class="glist">${l.map(v => { const {lab} = row(v); return `<div class="grow">${thumb(v)}<span class="gn">${esc(v.name)}</span>${lab}
           ${me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : ""}<button type="button" class="bopen sm" data-open="${esc(v.id)}">Open</button></div>`; }).join("")}</div></div>`;
     }).join("");
@@ -615,6 +621,7 @@ function renderFull() {
       <button type="button" class="ghead" data-grp="${esc(kind + k)}" aria-expanded="${open}">${prio ? `<span class="pri">DO FIRST</span>` : ""}
         <span class="r"><b>${esc(l[0].format || "No format")}</b><span class="c">${esc(campName(l[0].campaign))}${l[0].batch ? " · " + esc(l[0].batch) : ""}</span></span>
         <span class="gcount">${l.length} videos</span>${ro ? `<span class="ro">${esc(ro)}</span>` : ""}<span class="t">${esc(sub)}</span><span class="chev" aria-hidden="true">▾</span></button>
+      ${kind !== "review" && hiVids(k).length > 1 ? `<div class="gact"><button type="button" class="ghost" data-handin="${esc(k)}">⬆ Hand in all edits</button></div>` : ""}
       ${kind === "review" && R ? `<div class="gact"><button type="button" class="ghost" data-revgrp="${esc(k)}">Watch one by one</button><button type="button" class="ghost okb" data-allgood="${esc(k)}">All good</button></div>` : ""}
       ${open ? `<div class="gin">${l.map(v => card(v, kind)).join("")}${me.owner ? `<button type="button" class="delgrp" data-delgrp="${esc(l.map(v => v.id).join(","))}">🗑 Delete this batch (${l.length} videos)</button>` : ""}</div>` : ""}</div>`;
   };
@@ -651,7 +658,7 @@ function panelBusy() {
 let fixOpen = false;
 let fixFor = null, fixFiles = [];
 function renderPanel() {
-  if (fixOpen) return;
+  if (fixOpen || HI) return;
   if (fixFor !== openId) { fixFiles.forEach(f => f.gone = true); fixFiles = []; fixFor = openId; }
   const old = $("#veil .panel"), top = old ? old.scrollTop : 0;
   renderPanelNow();
@@ -754,7 +761,7 @@ function renderPanelNow() {
   $("#veil").hidden = false;
 }
 function closePanel(stop) {
-  prOpen = false;
+  prOpen = false; HI = null;
   if (queue.length) { queue = queue.filter(id => id !== openId); if (!stop && queue.length) { openId = queue[0]; fixOpen = false; T = null; renderPanel(); return; } queue = []; }
   openId = null; fixOpen = false; T = null; $("#veil").hidden = true; $("#veil").innerHTML = ""; render(); }
 
@@ -831,6 +838,63 @@ function openPriorities() {
     <p class="hint">This is the order your editor works in. Flag ⚑ a batch to put it at the top. Campaigns that run out of posts within ${URGENT} days (from the Poster's calendar) move up by themselves.</p>
     <div class="prlist">${gs.length ? gs.map(row).join("") : `<p class="empty">Nothing to edit right now.</p>`}</div></div>`;
   $("#veil").hidden = false;
+}
+// ---------- hand in a whole batch: one row per video (its hook) with a box for the finished edit ----------
+let HI = null;   // {k, files: {videoId: {name, p, key, err, busy}}}
+const hookOf = v => { const t = tickets[v.ticketId], c = t && (t.clips || []).find(x => x.id === v.hookClip); return c || null; };
+const hiVids = k => live().filter(v => gkey(v) === k && ["todo", "editing", "revision"].includes(v.status) && !blocker(v));
+function openHandIn(k) { HI = {k, files: {}}; openId = null; drawHandIn(); $("#veil").hidden = false; }
+function drawHandIn() {
+  if (!HI) return;
+  const l = hiVids(HI.k); if (!l.length) { closePanel(true); return; }
+  const ready = l.filter(v => HI.files[v.id]?.key).length, busy = l.some(v => HI.files[v.id]?.busy);
+  const list = [...new Set([...(l.some(v => v.ref) ? [`Matches the ${l[0].format || "format"} reference video`] : []), ...checklist(l[0].campaign)])];
+  const pan = $("#veil .hipanel"), top = pan ? pan.scrollTop : 0, ticks = [...document.querySelectorAll("#veil .hick")].map(c => c.checked);
+  $("#veil").className = "veil mid";
+  $("#veil").innerHTML = `<div class="panel center hipanel" role="dialog" aria-modal="true" aria-labelledby="hih">
+    <div class="ph"><h2 id="hih">Hand in: ${esc(gTitle(l))}</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <label class="drop hiall" data-drop="hiall"><input type="file" accept="video/*" multiple hidden data-hiall><b>Drop all edits at once</b><span>they go next to the right hook by file name; or drop each one in its own box below</span></label>
+    <div class="hihead"><span>The video and its hook</span><span>Your finished edit</span></div>
+    ${l.map(v => { const h = hookOf(v), f = HI.files[v.id] || {}, fix = v.status === "revision" ? (v.history || []).filter(x => x.kind === "revision").at(-1) : null;
+      return `<div class="hirow"><div class="hil">${h && safeUrl(h.url) ? `<a class="thumb" href="${esc(safeUrl(h.url))}" data-play="${esc(safeUrl(h.url))}" data-pname="${esc(h.name)}" aria-label="Watch the hook of ${esc(v.name)}">${frame(safeUrl(h.url), h.mime)}<svg class="play" width="16" height="16" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>` : `<span class="thumb"></span>`}
+        <div class="hit"><b>${esc(v.name)}</b><span>Hook: ${esc(h ? h.name : "–")}</span>${fix ? `<span class="hifix">FIX: ${esc(fix.text.slice(0, 80))}</span>` : ""}</div></div>
+        <label class="drop hibox ${f.key ? "done" : ""} ${f.err ? "bad" : ""}" data-drop="hi" data-vid="${esc(v.id)}"><input type="file" accept="video/*" hidden data-hifile="${esc(v.id)}">
+          ${f.key ? `<b>✓ ${esc(f.name)}</b><span>Drop another file to replace it</span>` : f.busy ? `<b>${esc(f.name)}</b><span class="prog"><i data-hiprog="${esc(v.id)}" style="width:${Math.round((f.p || 0) * 100)}%"></i></span>` : f.err ? `<b>Upload failed</b><span>Drop it again</span>` : `<b>Drop the edit here</b><span>or click</span>`}</label></div>`; }).join("")}
+    ${list.length ? `<div class="box hicl"><b>Before you send, for every video:</b>${list.map((c, i) => `<label class="check"><input type="checkbox" class="hick" ${ticks[i] ? "checked" : ""}> ${esc(c)}</label>`).join("")}</div>` : ""}
+    <div class="tfoot"><span class="hint">${ready} of ${l.length} ready${busy ? " · uploading…" : ""}</span><button type="button" class="bgo" data-hisend ${ready ? "" : "disabled"}>Send ${ready || ""} for review</button></div></div>`;
+  const p2 = $("#veil .hipanel"); if (p2) p2.scrollTop = top;
+}
+function hiUpload(vid, file) {
+  if (!HI || !file) return;
+  const f = HI.files[vid] = {name: file.name, p: 0, busy: true}; drawHandIn();
+  ebUpload(file, p => { f.p = p; const i = document.querySelector(`[data-hiprog="${vid}"]`); if (i) i.style.width = Math.round(p * 100) + "%"; }, () => !HI || HI.files[vid] !== f)
+    .then(r => { if (!HI || HI.files[vid] !== f) return; f.busy = false; f.key = r.id; drawHandIn(); })
+    .catch(() => { if (!HI || HI.files[vid] !== f) return; f.busy = false; f.err = true; drawHandIn(); });
+}
+function hiMatch(files) {
+  if (!HI) return;
+  const l = hiVids(HI.k), norm = x => String(x || "").toLowerCase().replace(/\.(mov|mp4|m4v|webm)$/i, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const left = [...files], used = new Set();
+  const pick = test => { for (const v of l) { if (used.has(v.id)) continue; const i = left.findIndex(f => test(v, norm(f.name))); if (i >= 0) { used.add(v.id); hiUpload(v.id, left.splice(i, 1)[0]); } } };
+  pick((v, n) => n === norm(v.name));
+  pick((v, n) => n.includes(norm(v.name)) || norm(v.name).includes(n));
+  pick((v, n) => { const h = hookOf(v); return h && (n.includes(norm(h.name)) || norm(h.name).includes(n)); });
+  for (const v of l) { if (!left.length) break; if (used.has(v.id) || HI.files[v.id]?.key) continue; used.add(v.id); hiUpload(v.id, left.shift()); }
+  if (left.length) toast(`${left.length} ${left.length === 1 ? "file" : "files"} left over: there are more files than videos`);
+}
+async function hiSend(btn) {
+  const l = hiVids(HI.k), go = l.filter(v => HI.files[v.id]?.key);
+  if (l.some(v => HI.files[v.id]?.busy)) { toast("Wait until the uploads are finished"); return; }
+  if (!go.length) { toast("Drop at least one edit first"); return; }
+  const open = [...document.querySelectorAll("#veil .hick")].filter(c => !c.checked);
+  if (open.length) { toast("Tick every point of the checklist first"); open[0].focus(); return; }
+  btn.disabled = true;
+  const now = new Date().toISOString();
+  for (const v of go) {
+    const link = ebFileUrl(HI.files[v.id].key), n = (v.version || 0) + 1;
+    await save(v, {status: "review", version: n, link, sentAt: now}, {kind: "review", title: `v${n} sent for review`, text: "", link, v: n}).catch(() => {});
+  }
+  toast(`${go.length} sent to Marcel`); HI = null; closePanel(true);
 }
 function openFeedback() {
   openId = null;
@@ -1041,6 +1105,9 @@ document.addEventListener("drop", e => {
     return;
   }
   const files = [...(e.dataTransfer?.files || [])];
+  if (z && z.dataset.drop === "hi" && HI) { if (files.length) hiUpload(z.dataset.vid, files[0]); return; }
+  if (z && z.dataset.drop === "hiall" && HI) { if (files.length) hiMatch(files); return; }
+  if (HI && !z && files.length) { hiMatch(files); return; }
   if (z && z.dataset.drop === "fixfiles") { if (files.length) addFixFiles(files); else toast("Drop the file itself, from Finder"); return; }
   if (z && z.dataset.drop === "hook") { if (files.length) changeHook(files[0]); else toast("Drop the video file itself, from Finder"); return; }
   if (z && z.dataset.drop === "demofile") { if (files.length) addUpload(files[0]); else toast("Drop the video file itself, from Finder"); return; }
@@ -1513,6 +1580,8 @@ document.addEventListener("click", async e => {
   if (t.id === "addBtn") openTicket();
   if (t.id === "prBtn") openPriorities();
   if (t.id === "fbBtn") openFeedback();
+  if (t.dataset.handin) { openHandIn(t.dataset.handin); return; }
+  if (t.dataset.hisend !== undefined && HI) { await hiSend(t); return; }
   if (t.dataset.fbsend !== undefined) {
     const text = ($("#fbText").value || "").trim(); if (!text) { toast("Write what it is first"); return; }
     t.disabled = true;
@@ -1600,6 +1669,8 @@ document.addEventListener("change", async e => {
   if (e.target.dataset?.clipfiles !== undefined) { tAddFiles([...e.target.files]); e.target.value = ""; return; }
   if (e.target.dataset?.editfile !== undefined) { editUpload(e.target.files[0]); e.target.value = ""; return; }
   if (e.target.id === "aFile") { addUpload(e.target.files[0]); return; }
+  if (e.target.dataset?.hifile && HI) { hiUpload(e.target.dataset.hifile, e.target.files[0]); return; }
+  if (e.target.dataset?.hiall !== undefined && HI) { hiMatch([...e.target.files]); e.target.value = ""; return; }
   if (e.target.id === "fixFile") { addFixFiles([...e.target.files]); e.target.value = ""; return; }
   if (e.target.id === "hookFile") { changeHook(e.target.files[0]); return; }
   if (e.target.dataset?.tupref !== undefined) { tUploadRef(+e.target.dataset.tupref, e.target.files[0]); return; }
