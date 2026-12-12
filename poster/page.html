@@ -721,6 +721,7 @@ function setBar() {
   $("#progress").style.display = "none";
   if (!n && moves) { $("#barTitle").textContent = `${moves} scheduled ${moves === 1 ? "post gets" : "posts get"} a new time`;
     $("#barSub").textContent = "Click the button to send the new times to Zernio."; return; }
+  if (upShow()) return;
   if (!n) { $("#barTitle").textContent = S.plan.length ? "Your scheduled posts" : "Drop videos to get started";
     $("#barSub").textContent = isCap() ? "Each video you drop gets a time and a caption." : "The schedule fills in as soon as videos and scripts match."; return; }
   if (blocked) { $("#barTitle").textContent = "Fix the red message first"; $("#barSub").textContent = "Scheduling is paused until it's solved."; return; }
@@ -968,14 +969,25 @@ document.addEventListener("change", e => {
 });
 // uploads: 3 at a time, keep going while you switch campaigns; a warning if you try to leave mid-upload
 let uploading = 0;
+// what's uploading per campaign, so the bar keeps showing it when the page refreshes
+const UP = {};   // cid -> {files, done, total, sent}
+function upShow() {
+  const u = UP[CID]; if (!u || u.done >= u.files) return false;
+  const pct = u.total ? Math.min(99, Math.floor(u.sent / u.total * 100)) : 0;
+  $("#barTitle").textContent = `Uploading ${u.done} of ${u.files} · ${pct}%`;
+  $("#barSub").textContent = "Keep this tab open. You can switch campaigns meanwhile; a slow connection only makes it take longer.";
+  return true;
+}
 window.posterBusy = () => uploading > 0;   // the top bar (nav.js) opens pages in a new tab while this is true
 addEventListener("beforeunload", e => { if (uploading > 0) { e.preventDefault(); e.returnValue = ""; } });
 async function addFiles(files, target) {
   const name = (S.campaigns.find(c => c.id === target) || {}).name || S.brand;
   let ok = 0, done = 0, next = 0; const bad = [];
   uploading += files.length;
+  const U = UP[target] && UP[target].done < UP[target].files ? UP[target] : (UP[target] = {files: 0, done: 0, total: 0, sent: 0});
+  U.files += files.length; U.total += files.reduce((a, f) => a + f.size, 0);
   const show = () => { if (CID === target && !posting) { $("#barTitle").textContent = `Uploading ${done} of ${files.length} to ${name}…`; $("#barSub").textContent = "You can switch campaigns meanwhile. Other pages open in a new tab until this is done."; } };
-  show();
+  if (CID === target) upShow() || show();
   // in pieces of 8 MB, 2 at a time: on slow internet one piece is quick, and only a failed piece is sent again
   const PIECE = 8 * 1024 * 1024;
   const sendPiece = async (id, i, blob) => {
@@ -983,7 +995,7 @@ async function addFiles(files, target) {
       try {
         const r = await fetch(`/api/upload-piece?id=${id}&i=${i}`, {method: "PUT", body: blob});
         const j = await r.json().catch(() => ({}));
-        if (r.ok && !j.error) return;
+        if (r.ok && !j.error) { U.sent += blob.size; if (CID === target) upShow(); return; }
         if (r.status === 400 || r.status === 401) throw Object.assign(new Error(j.error || "Refused"), {final: true});
       } catch (e) { if (e.final || t >= 9) throw e; }
       await new Promise(z => setTimeout(z, Math.min(30000, 2000 * 2 ** t)));
@@ -1001,7 +1013,7 @@ async function addFiles(files, target) {
       const j = await r.json(); j.error ? bad.push(j.error) : ok++;
     } catch (e) { bad.push(`${f.name}: the upload stopped (${e.message || "internet"}). Drop it again.`); }
   };
-  const worker = async () => { while (next < files.length) { const f = files[next++]; await one(f); done++; uploading--; show(); } };
+  const worker = async () => { while (next < files.length) { const f = files[next++]; await one(f); done++; U.done++; uploading--; if (CID === target) upShow() || show(); } };
   await Promise.all([worker(), worker()]);
   toast(bad.length ? bad[0] : `Added ${ok} ${ok === 1 ? "video" : "videos"} to ${name}`);
   if (CID === target) load();
