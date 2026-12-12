@@ -976,16 +976,33 @@ async function addFiles(files, target) {
   uploading += files.length;
   const show = () => { if (CID === target && !posting) { $("#barTitle").textContent = `Uploading ${done} of ${files.length} to ${name}…`; $("#barSub").textContent = "You can switch campaigns meanwhile. Other pages open in a new tab until this is done."; } };
   show();
-  const one = async f => {
-    for (let tries = 0; tries < 2; tries++) {
+  // in pieces of 8 MB, 2 at a time: on slow internet one piece is quick, and only a failed piece is sent again
+  const PIECE = 8 * 1024 * 1024;
+  const sendPiece = async (id, i, blob) => {
+    for (let t = 0; ; t++) {
       try {
-        const r = await fetch(`/api/upload?c=${enc(target)}&name=${enc(f.name)}${f._src ? `&src=${enc(f._src)}` : ""}`, {method: "PUT", body: f});
-        const j = await r.json(); j.error ? bad.push(j.error) : ok++; return;
-      } catch (e) { if (tries) bad.push(`${f.name}: the upload stopped (internet?)`); }
+        const r = await fetch(`/api/upload-piece?id=${id}&i=${i}`, {method: "PUT", body: blob});
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && !j.error) return;
+        if (r.status === 400 || r.status === 401) throw Object.assign(new Error(j.error || "Refused"), {final: true});
+      } catch (e) { if (e.final || t >= 9) throw e; }
+      await new Promise(z => setTimeout(z, Math.min(30000, 2000 * 2 ** t)));
     }
   };
+  const one = async f => {
+    try {
+      const id = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join("");
+      const n = Math.max(1, Math.ceil(f.size / PIECE));
+      let next = 0;
+      const w = async () => { while (next < n) { const i = next++; await sendPiece(id, i, f.slice(i * PIECE, Math.min(f.size, (i + 1) * PIECE))); } };
+      await Promise.all([w(), w()]);
+      const r = await fetch("/api/upload-finish", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({c: target, id, pieces: n, size: f.size, name: f.name, src: f._src || ""})});
+      const j = await r.json(); j.error ? bad.push(j.error) : ok++;
+    } catch (e) { bad.push(`${f.name}: the upload stopped (${e.message || "internet"}). Drop it again.`); }
+  };
   const worker = async () => { while (next < files.length) { const f = files[next++]; await one(f); done++; uploading--; show(); } };
-  await Promise.all([worker(), worker(), worker()]);
+  await Promise.all([worker(), worker()]);
   toast(bad.length ? bad[0] : `Added ${ok} ${ok === 1 ? "video" : "videos"} to ${name}`);
   if (CID === target) load();
 }

@@ -603,6 +603,13 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if not self._gate(u):
             return
+        if u.path == "/api/upload-piece":
+            qs = parse_qs(u.query)
+            try:
+                return self._json(upload_piece(qs.get("id", [""])[0], int(qs.get("i", ["-1"])[0]), self.rfile,
+                                               int(self.headers.get("Content-Length") or 0)))
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
         if u.path == "/api/import-part":
             qs = parse_qs(u.query)
             try:
@@ -655,6 +662,13 @@ class Handler(BaseHTTPRequestHandler):
             body = self._body()
             cid = valid(body.get("c"))
             inbox, posted = campaigns.folders(cid)
+            if u.path == "/api/upload-finish":
+                try:
+                    self._json(upload_finish(body.get("id"), body.get("pieces"), body.get("size"), str(body.get("name") or ""),
+                                             inbox, (str(body.get("src") or "").strip()[:120] or None)))
+                except (ValueError, TypeError) as e:
+                    self._json({"error": str(e)}, 400)
+                return
             if u.path == "/api/import-finish":
                 try:
                     self._json(import_finish(body.get("id"), body.get("size")))
@@ -790,6 +804,63 @@ def _import_path(uid):
     return os.path.join(engine.ROOT, "app", f"import-{uid}.zip")
 
 
+# ---- videos uploaded in pieces of 8 MB (a slow connection never hits Railway's 5-minute limit per request)
+PIECE_DIR = os.path.join(engine.ROOT, "app", "pieces")
+
+
+def _piece_dir(uid):
+    if not re.fullmatch(r"[a-z0-9]{16,40}", str(uid or "")):
+        raise ValueError("Bad upload id.")
+    return os.path.join(PIECE_DIR, uid)
+
+
+def upload_piece(uid, index, stream, length):
+    if length <= 0 or length > 16 * 1024 * 1024 or index < 0 or index > 20000:
+        raise ValueError("Piece too big.")
+    d = _piece_dir(uid)
+    os.makedirs(d, exist_ok=True)
+    data = stream.read(length)
+    if len(data) != length:
+        raise ValueError("The piece didn't arrive whole. Try again.")
+    tmp = os.path.join(d, f"{index}.tmp")
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, os.path.join(d, str(index)))
+    return {"ok": True}
+
+
+def upload_finish(uid, pieces, size, name, inbox, src):
+    """Puts the pieces together and saves the video like a normal upload."""
+    d = _piece_dir(uid)
+    paths = [os.path.join(d, str(i)) for i in range(int(pieces))]
+    missing = [i for i, p in enumerate(paths) if not os.path.exists(p)]
+    if missing:
+        raise ValueError(f"{name}: {len(missing)} pieces are missing. Try again.")
+    total = sum(os.path.getsize(p) for p in paths)
+    if int(size) != total:
+        raise ValueError(f"{name}: the file didn't arrive whole. Try again.")
+
+    class Joined:
+        def __init__(self):
+            self.i, self.f = 0, None
+
+        def read(self, n):
+            while self.i < len(paths):
+                if not self.f:
+                    self.f = open(paths[self.i], "rb")
+                b = self.f.read(n)
+                if b:
+                    return b
+                self.f.close(); self.f = None; self.i += 1
+            return b""
+
+    try:
+        saved = engine.save_upload(name, Joined(), total, inbox, src)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    return {"saved": saved}
+
+
 def import_part(uid, index, stream, length):
     """One piece of the backup (pieces arrive in order; a repeated piece overwrites its own spot)."""
     if not engine.ONLINE:
@@ -889,6 +960,11 @@ def cleanup_loop():
     while True:
         try:
             cut = time.time() - 7 * 86400
+            if os.path.isdir(PIECE_DIR):        # half-finished uploads older than a day
+                for d in os.listdir(PIECE_DIR):
+                    pd = os.path.join(PIECE_DIR, d)
+                    if os.path.getmtime(pd) < time.time() - 86400:
+                        shutil.rmtree(pd, ignore_errors=True)
             dirs = [engine.POSTED, os.path.join(engine.ROOT, "Bin")]
             cdir = os.path.join(engine.ROOT, "Campaigns")
             if os.path.isdir(cdir):
