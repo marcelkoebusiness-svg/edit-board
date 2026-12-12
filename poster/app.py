@@ -511,6 +511,9 @@ class Handler(BaseHTTPRequestHandler):
                 with open(os.path.join(HERE, "calendar.html"), encoding="utf-8") as f:
                     self._send(200, f.read(), "text/html; charset=utf-8")
             elif u.path == "/api/disk":
+                if q.get("archive"):
+                    threading.Thread(target=archive_posted, daemon=True).start()
+                    return self._json({"started": True, **disk_report()})
                 if q.get("clean"):
                     freed = clean_leftovers(part_age=600, piece_age=1800)
                     return self._json({"freed_mb": round(freed / 1e6), **disk_report()})
@@ -966,6 +969,81 @@ def runway_loop():
         time.sleep(600)
 
 
+# ---- posted videos move to R2 (through the Edit board) so the small disk never fills up
+ARCHIVE_FILE = os.path.join(engine.ROOT, "app", "archive.json")
+_ARCH_LOCK = threading.Lock()
+
+
+def load_archive():
+    try:
+        with open(ARCHIVE_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def _save_archive(lst):
+    tmp = ARCHIVE_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(lst, f)
+    os.replace(tmp, ARCHIVE_FILE)
+
+
+def archive_posted(keep_days=1, limit=None):
+    """Posted videos older than keep_days: fingerprint, upload to R2, then remove from the disk."""
+    import urllib.request
+    tok = _eb_token()
+    if not tok or not _ARCH_LOCK.acquire(blocking=False):
+        return {"moved": 0, "error": "no_token" if not tok else "busy"}
+    moved, freed, err = 0, 0, ""
+    try:
+        lst = load_archive()
+        today = engine.dt.date.today()
+        roots = [("airlearn", engine.POSTED)]
+        cdir = os.path.join(engine.ROOT, "Campaigns")
+        if os.path.isdir(cdir):
+            roots += [(d.lower(), os.path.join(cdir, d, "2 - Posted")) for d in os.listdir(cdir)]
+        for cname, root in roots:
+            if not os.path.isdir(root):
+                continue
+            for day in sorted(os.listdir(root)):
+                try:
+                    if (today - engine.dt.date.fromisoformat(day)).days <= keep_days:
+                        continue
+                except ValueError:
+                    continue
+                ddir = os.path.join(root, day)
+                for dp, _, files in os.walk(ddir):
+                    for f in files:
+                        if os.path.splitext(f)[1].lower() not in engine.VIDEO_EXT:
+                            continue
+                        pth = os.path.join(dp, f)
+                        size = os.path.getsize(pth)
+                        rel = os.path.relpath(pth, root).replace(os.sep, "/")
+                        key = f"poster-archive/{cname}/{rel}"
+                        try:
+                            fp = engine._fingerprint(pth)
+                            req = urllib.request.Request(EDITBOARD + "/api/poster/archive-url", data=json.dumps({"key": key}).encode(),
+                                                         method="POST", headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+                            url = json.load(urllib.request.urlopen(req, timeout=20))["url"]
+                            with open(pth, "rb") as fh:
+                                put = urllib.request.Request(url, data=fh, method="PUT", headers={"Content-Length": str(size), "Content-Type": "application/octet-stream"})
+                                urllib.request.urlopen(put, timeout=900).read()
+                            lst.append({"campaign": cname, "root": os.path.relpath(root, engine.ROOT), "day": day, "file": f,
+                                        "key": key, "size": size, "fp": fp, "at": time.time()})
+                            _save_archive(lst)
+                            os.remove(pth)
+                            moved += 1; freed += size
+                            if limit and moved >= limit:
+                                return {"moved": moved, "freed_mb": round(freed / 1e6), "error": ""}
+                        except Exception as e:  # noqa
+                            err = f"{f}: {str(e)[:150]}"
+                            print("archive failed:", err, flush=True)
+    finally:
+        _ARCH_LOCK.release()
+    return {"moved": moved, "freed_mb": round(freed / 1e6), "error": err}
+
+
 def clean_leftovers(part_age=1800, piece_age=6 * 3600):
     """Uploads that were cut off leave .part files and pieces behind; on a 5 GB disk they fill it up."""
     freed, now = 0, time.time()
@@ -1011,6 +1089,7 @@ def cleanup_loop():
     while True:
         try:
             clean_leftovers()
+            archive_posted()
             cut = time.time() - 7 * 86400
             if os.path.isdir(PIECE_DIR):        # half-finished uploads older than a day
                 for d in os.listdir(PIECE_DIR):

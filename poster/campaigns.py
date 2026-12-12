@@ -310,6 +310,12 @@ def build_plan(cid, date_str=None, time_str=None, skipped=()):
     # exact same video (same content, any file name): already posted in this campaign, or dropped twice
     posted_fps = {e["fp"] for e in log if e.get("fp") and e.get("campaign") == cid}
     _, posted_dir = folders(cid)
+    try:   # posted videos that moved to R2 still count
+        with open(os.path.join(engine.ROOT, "app", "archive.json"), encoding="utf-8") as f:
+            rel = os.path.relpath(posted_dir, engine.ROOT)
+            posted_fps |= {a["fp"] for a in json.load(f) if a.get("fp") and a.get("root") == rel}
+    except (OSError, ValueError):
+        pass
     for root, dirs, files in os.walk(posted_dir):
         dirs[:] = [d for d in dirs if d not in ("removed", "old scripts")]   # removed with ×: not posted
         for f in files:

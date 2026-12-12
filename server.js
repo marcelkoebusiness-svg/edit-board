@@ -8,7 +8,7 @@ const express = require("express");
 const crypto = require("crypto");
 const path = require("path");
 const { S3Client, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand,
-        AbortMultipartUploadCommand, GetObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
+        AbortMultipartUploadCommand, GetObjectCommand, DeleteObjectCommand, PutObjectCommand } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 
 const PORT = process.env.PORT || 3000;
@@ -275,6 +275,13 @@ app.get("/api/poster/pipeline", posterAuth, async (req, res) => {
   }
   const fb = (await p.query("SELECT data FROM docs WHERE coll = 'feedback' AND deleted = FALSE")).rows.filter(r => !JSON.parse(r.data).done).length;
   res.json({ campaigns: out, feedback: fb });
+});
+// the Poster moves posted videos to R2 (its own disk is small): we hand out a one-time upload link
+app.post("/api/poster/archive-url", posterAuth, needR2, async (req, res) => {
+  const key = String((req.body || {}).key || "");
+  if (!/^poster-archive\/[^\u0000-\u001f\\]{1,300}$/.test(key) || key.includes("..")) return res.status(400).json({ error: "Bad key" });
+  const url = await getSignedUrl(r2, new PutObjectCommand({ Bucket: BUCKET, Key: key }), { expiresIn: 6 * 3600 });
+  res.json({ url });
 });
 // the Poster tells us how many days of posts each campaign has left (scheduled + waiting in Posting)
 app.post("/api/poster/runway", posterAuth, async (req, res) => {

@@ -275,6 +275,11 @@ _FP_CACHE = {}
 def posted_fingerprints():
     """Fingerprints of every video that was really posted: from the log, plus the files in the Posted folder."""
     fps = {e["fp"] for e in load_log() if e.get("fp")}
+    try:   # videos that moved to R2 (see app.archive_posted) keep counting as posted
+        with open(os.path.join(ROOT, "app", "archive.json"), encoding="utf-8") as f:
+            fps |= {a["fp"] for a in json.load(f) if a.get("fp")}
+    except (OSError, ValueError):
+        pass
     for root, dirs, files in os.walk(POSTED):
         dirs[:] = [d for d in dirs if d not in ("removed", "old scripts")]
         for f in files:
