@@ -389,6 +389,8 @@ app.get("/s/:token/all.zip", needR2, async (req, res) => {
   zip.finalize();
 });
 
+// the page itself is never cached, so a reload always gets the newest version
+app.get(["/", "/index.html"], (req, res, next) => { res.set("Cache-Control", "no-cache"); next(); });
 app.use(express.static(path.join(__dirname, "public"), { index: "index.html", maxAge: 0 }));
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: "Something went wrong on the server." }); });
 
