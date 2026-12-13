@@ -105,6 +105,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .hit{display:flex;flex-direction:column;gap:2px;min-width:0}.hit span{font-size:13px;color:var(--mid);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hit .hifix{color:var(--bad);white-space:normal}
 .hibox{padding:10px;min-height:86px;justify-content:center}.hibox b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.hibox.done{border-style:solid;border-color:#0f8a4a;background:color-mix(in srgb,#0f8a4a 10%,transparent)}.hibox.done b{color:#0f8a4a}.hibox.bad{border-color:var(--bad)}
 .hibox .prog{width:80%}.hicl{gap:6px}.hibtn{margin-left:auto;flex:none}
+.vthumb{width:100%;height:100%;object-fit:cover;display:block;background:#111}.vthumb:not([src]){visibility:hidden}
 .prlist{display:flex;flex-direction:column;gap:8px}.prrow{position:relative;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .prrow .flag{position:static;flex:none}.prrow.on{border-color:var(--bad)}.prt{display:flex;flex-direction:column;min-width:0;flex:1}.prt span{font-size:13px;color:var(--mid)}
 .prd{font-size:13px;color:var(--mid);white-space:nowrap}.prd.hot{color:var(--bad);font-weight:700}
@@ -1040,8 +1041,44 @@ function frame(u, mime) {
   if (!u) return "";
   if (/^image\//.test(mime || "") || /\.(jpe?g|png|webp|gif|heic)$/i.test(u)) return `<img src="${esc(u)}" alt="" loading="lazy">`;
   if (!u.startsWith(location.origin + "/f/")) return "";
-  return `<video src="${esc(u)}#t=0.5" muted playsinline preload="metadata" tabindex="-1"></video>`;
+  return `<img class="vthumb" data-thumb="${esc(u)}" alt="">`;
 }
+// video previews: one small picture per video, made 2 at a time, only for what's on screen, and remembered.
+// (52 videos loading at once used to eat all the bandwidth, so even the video you opened wouldn't play.)
+const TH = {busy: 0, queue: [], seen: new Set()};
+const thKey = u => "th1:" + u.replace(/^.*\/f\//, "");
+function thCached(u) { try { return localStorage.getItem(thKey(u)); } catch (_) { return null; } }
+function thPump() {
+  const playing = !$("#veil").hidden && document.querySelector("#veil video:not(.thv)") || !document.getElementById("lb")?.hidden && document.querySelector("#lb video");
+  while (TH.busy < 2 && TH.queue.length && !playing) {
+    const u = TH.queue.shift(); if (thCached(u)) { thApply(u); continue; }
+    TH.busy++;
+    const v = document.createElement("video"); v.className = "thv"; v.muted = true; v.preload = "metadata"; v.crossOrigin = "anonymous";
+    let done = false;
+    const end = ok => { if (done) return; done = true; TH.busy--; v.removeAttribute("src"); v.load(); if (!ok) TH.seen.delete(u); setTimeout(thPump, 50); };
+    v.addEventListener("seeked", () => {
+      try { const c = document.createElement("canvas"), w = 120, h = Math.round(w * (v.videoHeight || 16) / (v.videoWidth || 9));
+        c.width = w; c.height = h; c.getContext("2d").drawImage(v, 0, 0, w, h);
+        const d = c.toDataURL("image/jpeg", 0.6); try { localStorage.setItem(thKey(u), d); } catch (_) {}
+        thApply(u, d); end(true);
+      } catch (_) { end(true); }
+    });
+    v.addEventListener("loadedmetadata", () => { try { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); } catch (_) { end(false); } });
+    v.addEventListener("error", () => end(false));
+    setTimeout(() => end(false), 45000);
+    v.src = u;
+  }
+}
+function thApply(u, d) { d = d || thCached(u); if (!d) return; document.querySelectorAll(`img[data-thumb="${CSS.escape(u)}"]`).forEach(i => { if (i.src !== d) i.src = d; }); }
+const thObs = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return; const u = e.target.dataset.thumb; thObs.unobserve(e.target);
+  if (thCached(u)) { e.target.src = thCached(u); return; }
+  if (!TH.seen.has(u)) { TH.seen.add(u); TH.queue.push(u); } thPump();
+}), {rootMargin: "200px"}) : null;
+new MutationObserver(() => document.querySelectorAll("img[data-thumb]:not([data-tho])").forEach(i => {
+  i.dataset.tho = "1"; const c = thCached(i.dataset.thumb); if (c) i.src = c; else if (thObs) thObs.observe(i);
+})).observe(document.body, {childList: true, subtree: true});
+setInterval(thPump, 3000);
 
 // ---------- login ----------
 window.__login = () => {
