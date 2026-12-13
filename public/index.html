@@ -719,13 +719,13 @@ function renderPanelNow() {
   $("#veil").innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(v.name)}">
     <div class="ph"><div><span class="hint">${esc(campName(v.campaign))}${v.batch ? " · " + esc(v.batch) : ""}${v.format ? " · " + esc(v.format) : ""}</span><h3>${esc(v.name)}</h3></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
     ${queue.length && queue.includes(v.id) ? `<div class="qbar">Video ${queueTotal - queue.length + 1} of ${queueTotal}${queue.length > 1 ? ` · <button type="button" class="linkish" data-skip>skip to the next one</button>` : ""}</div>` : ""}
-    ${["review", "coach"].includes(v.status) && safeUrl(v.link) ? `<video class="pvid" src="${esc(playUrl(safeUrl(v.link)))}" controls playsinline ${queue.includes(v.id) ? "autoplay" : ""} preload="metadata"></video>` : ""}
+    ${["review", "coach"].includes(v.status) && safeUrl(v.link) ? `<video class="pvid" crossorigin="anonymous" src="${esc(playUrl(safeUrl(v.link)))}" controls playsinline ${queue.includes(v.id) ? "autoplay" : ""} preload="metadata"></video>` : ""}
     ${v.status === "review" && R && safeUrl(v.link) ? `<div class="two"><button type="button" class="bgo" data-act="approve">Good</button><button type="button" class="bno" data-fix="${esc(v.id)}">Fix it</button></div>` : ""}
     ${v.status === "coach" && me.owner && safeUrl(v.link) ? `<div class="two"><button type="button" class="bgo" data-act="coachok">Manager: good</button><button type="button" class="bno" data-fix="${esc(v.id)}" data-coach="1">Manager: fix it</button></div>` : ""}
     <div class="tags">${v.priority ? `<span class="tag r">Do first</span>` : ""}<span class="tag ${stat[1]}">${esc(stat[0])}</span>${v.version ? `<span class="tag">Version ${v.version}</span>` : ""}${isLate(v) ? `<span class="tag r">${esc(dueText(v))}</span>` : ""}</div>
     ${raw ? `<a class="file" href="${esc(raw)}" target="_blank" rel="noopener"><span>Raw files</span><span>↗</span></a>` : (v.kind === "demo" ? "" : `<span class="hint">No raw folder link on this video.</span>`)}
     ${(() => { const b = v.ticketId ? brief(v) : null; if (!b) return "";
-      const rv = b.ref.asset ? `<video class="tvid" src="/_blob/${esc(b.ref.asset)}" controls playsinline preload="metadata"></video>` : safeUrl(b.ref.link) ? `<a class="linkbtn" href="${esc(safeUrl(b.ref.link))}" target="_blank" rel="noopener"><span>Watch the reference</span><span>↗</span></a>` : "";
+      const rv = b.ref.asset ? `<video class="tvid" crossorigin="anonymous" src="/_blob/${esc(b.ref.asset)}" controls playsinline preload="metadata"></video>` : safeUrl(b.ref.link) ? `<a class="linkbtn" href="${esc(safeUrl(b.ref.link))}" target="_blank" rel="noopener"><span>Watch the reference</span><span>↗</span></a>` : "";
       const clip = (c, lab) => c && safeUrl(c.url) ? `<a class="linkbtn" href="${esc(safeUrl(c.url))}" data-play="${esc(safeUrl(c.url))}" data-pname="${esc(c.name)}" target="_blank" rel="noopener"><span>${esc(lab)}: ${esc(c.name)}</span><span>Open ↗</span></a>` : "";
       const tagName = k => (TAGS.find(x => x[0] === k) || [, k])[1];
       const nl = b.notion ? `<a class="linkbtn" href="${esc(b.notion)}" target="_blank" rel="noopener"><span>Script and brief (Notion)</span><span>↗</span></a>` : "";
@@ -739,7 +739,7 @@ function renderPanelNow() {
     ${me.owner && v.ticketId && tickets[v.ticketId] && ["todo", "editing", "revision"].includes(v.status) && v.kind !== "demo" ? `<label class="drop" data-drop="hook" id="hookBox"><input type="file" accept="video/*" id="hookFile" hidden>
       <b>Change the hook of this video</b><span>drop the new hook clip here, or click to choose it · the editor gets the new one</span></label>` : ""}
     ${v.kind === "demo" ? `<div class="box" style="gap:8px"><b>${v.file ? "Fix this demo" : "Make this demo: no footage from Marcel"}</b>
-      ${v.file ? `<div class="trow"><video class="tvid" src="/_blob/${esc(v.file)}" controls playsinline preload="metadata"></video><a class="file" href="${esc(ebFileUrl(v.file))}" download><span>Download the current demo (${esc(v.fileName || "video")})</span><span>↓</span></a></div>` : ""}
+      ${v.file ? `<div class="trow"><video class="tvid" crossorigin="anonymous" src="/_blob/${esc(v.file)}" controls playsinline preload="metadata"></video><a class="file" href="${esc(ebFileUrl(v.file))}" download><span>Download the current demo (${esc(v.fileName || "video")})</span><span>↓</span></a></div>` : ""}
       ${v.brief ? `<p style="margin:0;white-space:pre-line">${esc(v.brief)}</p>` : ""}
       ${safeUrl(v.ref) ? `<a class="file" href="${esc(safeUrl(v.ref))}" target="_blank" rel="noopener"><span>Reference: make it look like this</span><span>↗</span></a>` : ""}
       ${safeUrl(v.info) ? `<a class="file" href="${esc(safeUrl(v.info))}" target="_blank" rel="noopener"><span>Material from the brand</span><span>↗</span></a>` : ""}
@@ -1206,7 +1206,7 @@ function formatsBar() {
   if (!list.length) return `<p class="hint">Tip: give the reference a name (like “Spinner”). It's saved, so next time you just tap it.</p>`;
   const inUse = new Set(T.refs.map(r => r.fromFormat));
   return `<b>Your saved formats</b><div class="fbar">${list.map(([id, f]) => {
-    const r = f.ref || {}, thumb = r.asset ? `<video src="/_blob/${esc(r.asset)}#t=0.5" muted playsinline preload="metadata"></video>` : `<span class="fph">${esc((f.name || "?").slice(0, 1).toUpperCase())}</span>`;
+    const r = f.ref || {}, thumb = r.asset ? `<video crossorigin="anonymous" src="/_blob/${esc(r.asset)}#t=0.5" muted playsinline preload="metadata"></video>` : `<span class="fph">${esc((f.name || "?").slice(0, 1).toUpperCase())}</span>`;
     const clips = (f.clips || []).map(c => (TAGS.find(t => t[0] === c.tag) || [, c.tag])[1]);
     return `<div class="fcard ${inUse.has(id) ? "on" : ""}"><button type="button" class="fpick" data-tformat="${esc(id)}" ${inUse.has(id) ? "disabled" : ""} aria-label="Use ${esc(f.name)}">${thumb}
       <span class="fname">${esc(f.name)}</span><span class="fmeta">${esc((r.types || []).join(", "))}</span>
@@ -1255,7 +1255,7 @@ function drawTicketNow() {
   const sel = (k, opts, val, ri) => `<select class="tsel" data-ri="${ri}" data-k="${k}">${opts.map(o => `<option ${o === val ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
   const demos = T.campaign ? demosOf(T.campaign) : [];
   const refs = T.refs.map((r, ri) => r.fromFormat && !r.open ? `<section class="tref compact">
-    <div class="trow">${r.asset ? `<video class="tmini" src="/_blob/${esc(r.asset)}#t=0.5" muted playsinline preload="metadata"></video>` : `<span class="tmini fph">${esc(r.name.slice(0, 1).toUpperCase())}</span>`}
+    <div class="trow">${r.asset ? `<video class="tmini" crossorigin="anonymous" src="/_blob/${esc(r.asset)}#t=0.5" muted playsinline preload="metadata"></video>` : `<span class="tmini fph">${esc(r.name.slice(0, 1).toUpperCase())}</span>`}
       <div style="flex:1;display:flex;flex-direction:column;gap:3px"><b style="font-size:18px">${esc(r.name)}</b>
         <span class="hint">Reference, ${esc(r.types.join(", "))}, all instructions${(r.savedClips || []).length ? " and " + esc([...new Set(r.savedClips.map(c => (TAGS.find(t => t[0] === c.tag) || [, c.tag])[1]))].join(" + ")) + " clips" : ""} are saved.</span></div>
       <button type="button" class="ghost" data-topen="${ri}">Change settings</button>
@@ -1263,7 +1263,7 @@ function drawTicketNow() {
   </section>` : `<section class="tref">
     <div class="trow"><input class="tname" data-ri="${ri}" data-f="name" value="${esc(r.name)}" aria-label="Format name" placeholder="Name it, e.g. Spinner">${/^Ref \d+$/.test(r.name) ? `<span class="hint">← tap to name it (e.g. Spinner)</span>` : ""}
       ${T.refs.length > 1 ? `<button type="button" class="x" data-tdelref="${ri}" aria-label="Remove ${esc(r.name)}">×</button>` : ""}</div>
-    ${r.asset ? `<div class="trow"><video class="tvid" src="/_blob/${esc(r.asset)}" controls playsinline preload="metadata"></video><span class="hint">${esc(r.assetName)} · <button type="button" class="linkish" data-tclearref="${ri}">change</button></span></div>`
+    ${r.asset ? `<div class="trow"><video class="tvid" crossorigin="anonymous" src="/_blob/${esc(r.asset)}" controls playsinline preload="metadata"></video><span class="hint">${esc(r.assetName)} · <button type="button" class="linkish" data-tclearref="${ri}">change</button></span></div>`
       : r.uploading ? `<div class="trow"><span class="prog"><i data-refprog="${ri}" style="width:${Math.round(r.uploading * 100)}%"></i></span><span class="hint">Uploading the reference…</span></div>`
       : `<label class="drop refdrop" data-drop="ref" data-ri="${ri}"><input type="file" accept="video/*" data-tupref="${ri}" hidden>
            <b>Drop the reference video here</b><span>or click to choose it · a TikTok or Drive link dropped here works too</span></label>
@@ -1585,7 +1585,7 @@ document.addEventListener("click", e => {
   if (!lb) { lb = document.createElement("div"); lb.id = "lb"; lb.setAttribute("role", "dialog"); lb.setAttribute("aria-modal", "true"); document.body.append(lb);
     lb.addEventListener("click", ev => { if (ev.target === lb || ev.target.closest(".lbx")) { lb.hidden = true; lb.innerHTML = ""; } }); }
   lb.innerHTML = `<div class="lbin"><div class="lbh"><b>${esc(a.dataset.pname || "")}</b><a class="linkish" href="${esc(a.dataset.play)}?dl=1">Download</a><button type="button" class="lbx" aria-label="Close">×</button></div>
-    <video src="${esc(playUrl(a.dataset.play))}" controls autoplay playsinline></video><p class="hint lbno" hidden>This video can't play in the browser. Use Download.</p></div>`;
+    <video src="${esc(playUrl(a.dataset.play))}" crossorigin="anonymous" controls autoplay playsinline></video><p class="hint lbno" hidden>This video can't play in the browser. Use Download.</p></div>`;
   lb.hidden = false;
   const vid = lb.querySelector("video"); vid.addEventListener("error", () => { lb.querySelector(".lbno").hidden = false; });
 }, true);

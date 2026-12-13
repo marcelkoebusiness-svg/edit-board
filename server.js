@@ -362,7 +362,7 @@ h1{font-size:28px;margin:0 0 6px}.sub{color:#555;margin:0}.top{display:flex;just
 <body><main><p class="k">Video handoff</p><div class="top"><div><h1>${escH(s.title)} — ${n} ${n === 1 ? "video" : "videos"}</h1>
 <p class="sub">shared by Marcel · ${escH(day)} · previews play right here, downloads are full quality</p></div>
 ${n > 1 ? `<a class="all" href="${base}/all.zip">Download all (${n})</a>` : ""}</div>
-<div class="grid">${s.list.map((v, i) => `<div class="v"><video src="${base}/v/${i}" controls playsinline preload="metadata"></video>
+<div class="grid">${s.list.map((v, i) => `<div class="v"><video crossorigin="anonymous" src="${base}/v/${i}" controls playsinline preload="metadata"></video>
 <div class="f"><span>${escH(v.name)}</span><a href="${base}/v/${i}?dl=1" aria-label="Download ${escH(v.name)}">↓</a></div></div>`).join("")}</div>
 ${n ? "" : `<p class="sub">No videos in this link.</p>`}<p class="foot">Edit board</p></main></body></html>`);
 });
