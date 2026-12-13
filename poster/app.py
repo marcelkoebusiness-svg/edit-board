@@ -442,7 +442,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _gate(self, u):
         """Online: everything needs the login, except the login page itself."""
-        if not engine.ONLINE or u.path in ("/login", "/healthz", "/look.css"):
+        if not engine.ONLINE or u.path in ("/login", "/healthz", "/look.css") or u.path.startswith("/proof/"):
             return True
         if not os.environ.get("POSTER_PASSWORD"):
             self._send(503, "POSTER_PASSWORD isn't set in Railway yet.", "text/plain; charset=utf-8"); return False
@@ -492,6 +492,28 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(200, f.read(), "text/html; charset=utf-8")
             elif u.path == "/api/stories":
                 self._json(stories.view(cid))
+            elif u.path.startswith("/proof/"):
+                parts = u.path.split("/")      # /proof/<token>  or  /proof/<token>/m/<story id>
+                cid = stories.proof_campaign(parts[2] if len(parts) > 2 else "")
+                if not cid:
+                    return self._send(404, "This link doesn't exist (anymore).", "text/plain; charset=utf-8")
+                if len(parts) == 5 and parts[3] == "m":
+                    st = next((x for x in stories.load() if x["id"] == parts[4] and x["campaign"] == cid), None)
+                    if not st or not os.path.exists(stories.media_path(st)):
+                        return self._send(404, "{}")
+                    if stories.is_image(st["file"]):
+                        with open(stories.media_path(st), "rb") as f:
+                            data = f.read()
+                        self.send_response(200); self.send_header("Content-Type", mimetypes.guess_type(st["file"])[0] or "image/jpeg")
+                        self.send_header("Content-Length", str(len(data))); self.send_header("Cache-Control", "private, max-age=3600"); self.end_headers()
+                        self.wfile.write(data); return
+                    return self.serve_video(st["file"], os.path.dirname(stories.media_path(st)))
+                if len(parts) == 4 and parts[3] == "data":
+                    return self._json(stories.proof_view(cid))
+                with open(os.path.join(HERE, "proof.html"), encoding="utf-8") as f:
+                    self._send(200, f.read(), "text/html; charset=utf-8")
+            elif u.path == "/api/stories/proof":
+                self._json({"url": "/proof/" + stories.proof_token(valid(q.get("c", "")))})
             elif u.path.startswith("/story-media/"):
                 st = next((x for x in stories.load() if x["id"] == u.path[13:]), None)
                 p = stories.media_path(st) if st else None

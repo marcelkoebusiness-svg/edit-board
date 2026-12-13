@@ -305,3 +305,90 @@ def reminder_loop(port):
         except Exception:  # noqa  (never stop the reminders)
             pass
         time.sleep(30)
+
+
+# ---------- proof for the campaign manager: one secret link per campaign, past + upcoming stories
+PROOF_FILE = os.path.join(engine.ROOT, "app", "story_proof.json")
+
+
+def proof_token(cid):
+    try:
+        with open(PROOF_FILE, encoding="utf-8") as f:
+            toks = json.load(f)
+    except (OSError, ValueError):
+        toks = {}
+    for t, c in toks.items():
+        if c == cid:
+            return t
+    t = uuid.uuid4().hex + uuid.uuid4().hex[:8]
+    toks[t] = cid
+    tmp = PROOF_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(toks, f)
+    os.replace(tmp, PROOF_FILE)
+    return t
+
+
+def proof_campaign(token):
+    if not re.fullmatch(r"[a-f0-9]{40}", str(token or "")):
+        return None
+    try:
+        with open(PROOF_FILE, encoding="utf-8") as f:
+            return json.load(f).get(token)
+    except (OSError, ValueError):
+        return None
+
+
+def _live_status(key, pid):
+    """Asks Zernio whether a scheduled story really went out (cached once it did)."""
+    try:
+        res = engine._call("GET", f"/posts/{pid}", key, tries=1)
+        post = res.get("post", res)
+        return str(post.get("status") or "").lower()
+    except Exception:  # noqa
+        return ""
+
+
+def proof_view(cid, days=14):
+    now = dt.datetime.now(_tz())
+    start = (now - dt.timedelta(days=days - 1)).date()
+    key = engine.load_key()
+    s, changed, checks, out = load(), False, 0, []
+    for st in s:
+        if st["campaign"] != cid or st["status"] == "draft":
+            continue
+        w = when(st)
+        if w.date() < start:
+            continue
+        accts = []
+        for g, r in (st.get("results") or {}).items():
+            if r.get("reminder"):
+                state = "posted" if r.get("done") else ("to post" if w > now else "not ticked")
+            elif r.get("error"):
+                state = "failed"
+            elif w > now:
+                state = "scheduled"
+            else:
+                live = r.get("live")
+                if live not in ("published", "failed") and key and r.get("post_id") and checks < 25:
+                    checks += 1
+                    got = _live_status(key, r["post_id"])
+                    if got in ("published", "failed"):
+                        r["live"] = live = got; changed = True
+                state = "failed" if live == "failed" else "posted"
+            accts.append({"group": g, "state": state, "verified": r.get("live") == "published" or bool(r.get("done"))})
+        out.append({"id": st["id"], "day": w.date().isoformat(), "time": w.strftime("%H:%M"), "image": is_image(st["file"]),
+                    "future": w > now, "accounts": accts, "has_media": os.path.exists(media_path(st))})
+    if changed:
+        with _LOCK:
+            cur = {x["id"]: x for x in load()}
+            for st in s:
+                if st["id"] in cur and st["campaign"] == cid:
+                    cur[st["id"]]["results"] = st["results"]
+            save(list(cur.values()))
+    out.sort(key=lambda x: (x["day"], x["time"]))
+    past_days = [(start + dt.timedelta(days=i)).isoformat() for i in range(days)]
+    posted_days = {x["day"] for x in out if not x["future"] and any(a["state"] == "posted" for a in x["accounts"])}
+    return {"stories": out, "days": past_days, "posted_days": sorted(posted_days), "today": now.date().isoformat(),
+            "campaign": (campaigns.get(cid) or {}).get("name") or ("Airlearn" if cid == "airlearn" else cid)}
+

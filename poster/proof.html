@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Stories</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;background:#f6f6f5;color:#111}
+main{max-width:1100px;margin:0 auto;padding:40px 22px 60px}.k{font-size:12px;letter-spacing:.14em;color:#777;text-transform:uppercase;margin:0 0 6px}
+h1{font-size:28px;margin:0 0 4px}.sub{color:#555;margin:0}
+.days{display:flex;gap:5px;margin:20px 0 6px}.days i{flex:1;height:10px;border-radius:5px;background:#e5484d}.days i.ok{background:#22a06b}.days i.soon{background:#8fb3f5}.days i.today{outline:2px solid #111;outline-offset:1px}
+.daylbl{display:flex;justify-content:space-between;font-size:12px;color:#777;margin-bottom:26px}
+h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#777;margin:34px 0 0}h2{font-size:18px;margin:16px 0 10px;display:flex;gap:10px;align-items:baseline}h2 small{font-size:13px;color:#777;font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.s{background:#fff;border:1px solid #e6e6e4;border-radius:14px;overflow:hidden}.s video,.s img{width:100%;aspect-ratio:9/16;object-fit:cover;background:#000;display:block}
+.s .none{aspect-ratio:9/16;display:grid;place-items:center;background:#eee;color:#888;font-size:13px}
+.f{padding:9px 11px;display:flex;flex-direction:column;gap:4px}.t{font-weight:700}.a{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.st{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}.posted{background:#e3f5ec;color:#16794c}.scheduled{background:#e8f0fe;color:#1d4ed8}.failed,.not{background:#fdecec;color:#b42318}.topost{background:#fff4e0;color:#9a5b00}
+.empty{color:#777}.foot{text-align:center;color:#999;font-size:12px;margin-top:40px}
+</style></head>
+<body><main>
+<p class="k">Stories proof</p>
+<h1 id="h">Loading…</h1><p class="sub" id="sub"></p>
+<div class="days" id="days"></div><div class="daylbl"><span id="d0"></span><span>today</span></div>
+<div id="up"></div><div id="past"></div>
+<p class="foot">Posted through Zernio · shared by Marcel</p>
+</main>
+<script>
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const base = location.pathname.replace(/\/$/, "");
+const dname = d => new Date(d + "T12:00").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
+const lab = {posted: ["posted", "Posted ✓"], scheduled: ["scheduled", "Scheduled"], failed: ["failed", "Failed"], "to post": ["topost", "To post"], "not ticked": ["not", "Not confirmed"]};
+const card = s => `<div class="s">${!s.has_media ? `<div class="none">file removed</div>` : s.image ? `<img src="${base}/m/${s.id}" alt="" loading="lazy">` : `<video src="${base}/m/${s.id}#t=0.3" controls playsinline preload="none"></video>`}
+  <div class="f"><span class="t">${s.time}</span>${s.accounts.map(a => `<span class="a"><span>${esc(a.group)}</span><span class="st ${lab[a.state][0]}">${lab[a.state][1]}</span></span>`).join("")}</div></div>`;
+fetch(base + "/data").then(r => r.json()).then(D => {
+  const ok = new Set(D.posted_days), n = D.days.filter(d => ok.has(d)).length;
+  document.title = `${D.campaign} stories`;
+  document.getElementById("h").textContent = `${D.campaign} · ${n} of ${D.days.length} days with a story`;
+  document.getElementById("sub").textContent = `last ${D.days.length} days and what's coming · ${dname(D.days[0])} – ${dname(D.today)}`;
+  const soon = new Set(D.stories.filter(s => s.future).map(s => s.day));
+  document.getElementById("days").innerHTML = D.days.map(d => `<i class="${ok.has(d) ? "ok" : soon.has(d) ? "soon" : ""} ${d === D.today ? "today" : ""}" title="${dname(d)}${ok.has(d) ? ": story posted" : soon.has(d) ? ": story scheduled later today" : ": no story"}"></i>`).join("");
+  document.getElementById("d0").textContent = dname(D.days[0]);
+  const by = {}; D.stories.forEach(s => (by[s.day] ??= []).push(s));
+  const days = Object.keys(by).sort();
+  const fut = days.filter(d => by[d].some(s => s.future)), past = days.filter(d => !by[d].some(s => s.future)).reverse();
+  document.getElementById("up").innerHTML = fut.length ? `<h3>Coming up</h3>` + fut.map(d => `<h2>${dname(d)} <small>${by[d].length} ${by[d].length === 1 ? "story" : "stories"}</small></h2><div class="grid">${by[d].map(card).join("")}</div>`).join("") : "";
+  document.getElementById("past").innerHTML = past.length ? `<h3>Posted</h3>` + past.map(d => `<h2>${dname(d)} <small>${by[d].length} ${by[d].length === 1 ? "story" : "stories"}</small></h2><div class="grid">${by[d].map(card).join("")}</div>`).join("") : `<p class="empty">No stories in the last ${D.days.length} days.</p>`;
+});
+</script></body></html>

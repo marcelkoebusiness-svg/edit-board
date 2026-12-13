@@ -96,6 +96,7 @@ h2 { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--mid); text
 .msg.bad { color: var(--stop); }
 .problems { background: var(--stop-soft); color: var(--stop); border-radius: 12px; padding: 12px 16px; font-size: 14px; }
 @media (max-width: 640px) { main, .top-in, .bar-in { padding-left: 16px; padding-right: 16px; } .thumb { width: 84px; height: 150px; } }
+.proofrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 14px}.proofrow .note{margin:0}
 </style>
 <link rel="stylesheet" href="/look.css">
 </head>
@@ -120,6 +121,7 @@ h2 { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--mid); text
   <p class="note">Stories go to <b>Instagram and Facebook</b> on the accounts you tick, with no caption. TikTok and YouTube don't take scheduled stories.
     Stories don't count toward the posts a day. A story with a <b>link sticker</b> can't be posted by any tool, so at its time this page opens with the picture and the link ready (keep the Poster window open).</p>
 
+  <div class="proofrow"><button type="button" class="btn" id="proofBtn">🔗 Send proof to your campaign manager</button><span class="note" id="proofMsg">One link with your stories of the last 14 days and what's coming up.</span></div>
   <div id="due"></div>
 
   <div class="drop" id="drop">
@@ -358,6 +360,15 @@ loadTabs(); load();
 setInterval(() => { if (!busy && !document.querySelector("#drafts :focus")) load(); }, 30000);
 window.addEventListener("focus", () => { if (!busy) load(); });
 </script>
-<script src="/nav.js"></script>
+<script src="/nav.js">
+document.getElementById("proofBtn").addEventListener("click", async () => {
+  try {
+    const j = await fetch("/api/stories/proof?c=" + encodeURIComponent(CID)).then(r => r.json());
+    const url = location.origin + j.url;
+    try { await navigator.clipboard.writeText(url); document.getElementById("proofMsg").textContent = "Link copied. Paste it in Discord: " + url; }
+    catch (_) { prompt("Copy this link", url); }
+  } catch (_) { document.getElementById("proofMsg").textContent = "Couldn't make the link. Try again."; }
+});
+</script>
 </body>
 </html>
