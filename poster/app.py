@@ -540,6 +540,22 @@ class Handler(BaseHTTPRequestHandler):
                     freed = clean_leftovers(part_age=600, piece_age=1800)
                     return self._json({"freed_mb": round(freed / 1e6), **disk_report()})
                 self._json(disk_report())
+            elif u.path == "/api/caption-check":
+                # posts in Zernio whose caption holds more than one #air code (glued captions)
+                key, out, page = engine.load_key(), [], 1
+                while page <= 30:
+                    res = engine._call("GET", f"/posts?limit=100&page={page}", key, tries=1)
+                    items = res.get("posts") or res.get("data") or []
+                    for it in items:
+                        codes = engine.CODE_RE.findall(it.get("content") or "")
+                        if len(set(codes)) > 1:
+                            out.append({"id": it.get("_id") or it.get("id"), "status": it.get("status"),
+                                        "when": it.get("scheduledFor") or it.get("publishedAt"), "codes": codes,
+                                        "platforms": [p.get("platform") for p in it.get("platforms") or []]})
+                    if len(items) < 100:
+                        break
+                    page += 1
+                self._json({"pages": page, "bad": out})
             elif u.path == "/api/calendar":
                 self._json(calendar_data(q.get("refresh") == "1"))
             elif u.path == "/api/campaigns":
