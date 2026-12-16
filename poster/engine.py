@@ -185,12 +185,14 @@ def _parse_scripts(path, known_headers):
                 m = CODE_RE.search(cap)
                 cur["code"] = m.group(1) if m else None
             del cur["_cap"]
+            cur.pop("_capdone", None)
             scripts.append(cur)
 
     prev_text = ""
     for i, raw in enumerate(lines):
         line = raw.strip()
         # markdown export: "# learnwith.marcel", "## Slot 1 · …", "**\#air123**", "**Caption:** …"
+        heading = re.match(r"^#{1,6}\s+", line) is not None
         line = re.sub(r"^#{1,6}\s+", "", line).replace("**", "").replace("\\#", "#").replace("\\_", "_").strip()
         if not line:
             continue
@@ -210,6 +212,10 @@ def _parse_scripts(path, known_headers):
             prev_text = line
             continue
         m = SLOT_RE.match(line)
+        if heading and not m and not dm and not HEADER_RE.fullmatch(line):
+            # e.g. "# Tab 1": a new part of the doc, not part of the script above
+            finish(); cur = None; caption_mode = False; prev_text = line
+            continue
         if m:
             finish()
             caption_mode = False
@@ -239,8 +245,11 @@ def _parse_scripts(path, known_headers):
             else:
                 cur["_cap"].append(line)
                 continue
+        if line.startswith("Caption:") and cur.get("_capdone"):
+            continue                       # a second caption under the same slot is never this video's
         if line.startswith("Caption:"):
             caption_mode = True
+            cur["_capdone"] = True
             rest = line[len("Caption:"):].strip()
             if rest:
                 cur["_cap"].append(rest)
@@ -612,9 +621,9 @@ def build_plan(settings, date_str=None, time_str=None, skipped=(), refresh_doc=F
                 s["blocked"] = ("Caption is scrambled in the PDF and has no hashtags to fall back on. "
                                 "Download the scripts as Word (.docx) instead.")
         caption_codes = set(CODE_RE.findall(s["caption"]))
-        if caption_codes and s["code"] not in caption_codes:
-            notes_for.setdefault(s["code"], []).append(
-                f"Caption has another code (#air{', #air'.join(sorted(caption_codes))})")
+        if caption_codes - {s["code"]} and not s.get("blocked"):
+            s["blocked"] = (f"The caption also holds other videos' codes (#air{', #air'.join(sorted(caption_codes - {s['code']}))}). "
+                            "Check this script in the Google Doc.")
         by_code[s["code"]] = s
 
     if no_code:
