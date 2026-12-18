@@ -348,6 +348,35 @@ def posted_dir(cid, sub):
     return d if os.path.isdir(d) else None
 
 
+def post_now(cid, date, tm, vkey):
+    """One video out right away (a few minutes from now) on the account it sits on, even past the 5-a-day limit."""
+    key = engine.load_key()
+    if not key:
+        raise ValueError("Add your Zernio key in Settings first.")
+    if STATE["running"]:
+        raise ValueError("The Poster is busy scheduling. Try again in a minute.")
+    data, s = plan_for(cid, date, tm)
+    item = next((p for p in data["plan"] if p["key"] == vkey and not p.get("scheduled")), None)
+    if not item:
+        raise ValueError("That video isn't in the list anymore. Reload the page.")
+    inbox, posted = campaigns.folders(cid)
+    tz = engine.ZoneInfo(engine.load_settings()["timezone"])
+    now = engine.dt.datetime.now(tz)
+    item = dict(item, when=(now + engine.dt.timedelta(minutes=3)).replace(second=0, microsecond=0).isoformat())
+    today = now.date().isoformat()
+    targets = engine.get_group_targets(key, [item["group"]])
+    if item.get("pair"):
+        pid = campaigns.schedule_pair(key, item, targets[item["group"]], s, today, inbox)
+        engine.finish_item(item, pid, today, inbox, posted, cid)
+        campaigns.move_posted(item["file_clean"], today, inbox, posted)
+    else:
+        pid = engine.schedule_item(key, item, targets[item["group"]], s, today, inbox)
+        engine.finish_item(item, pid, today, inbox, posted, cid or "airlearn")
+    if not is_airlearn(cid):
+        campaigns.advance_caption(cid, 1)
+    return {"ok": True, "group": item["group"], "when": item["when"][11:16]}
+
+
 def run_posting(cid, date, tm):
     key = engine.load_key()
     data, s = plan_for(cid, date, tm)
@@ -749,6 +778,12 @@ class Handler(BaseHTTPRequestHandler):
                     self._json({"problems": ["Add your Zernio key in Settings first."]})
                     return
                 self._json({"problems": stories.schedule_all(cid, key)})
+                return
+            if u.path == "/api/post-now":
+                try:
+                    self._json(post_now(cid, body.get("date"), body.get("time"), body.get("key", "")))
+                except (ValueError, engine.ZernioError) as e:
+                    self._json({"error": str(e)}, 400)
                 return
             if u.path == "/api/post":
                 if not STATE["running"]:

@@ -298,6 +298,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .disc{max-width:520px}.disc .foot{flex-wrap:wrap}
 .tablink.eb{font-weight:600}
 .slot-empty.dropover{border-color:var(--go);background:color-mix(in srgb,var(--go) 14%,transparent);color:var(--ink)}
+.postnow{margin-top:8px;width:100%;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:7px 10px;font:inherit;font-weight:600;font-size:13px;cursor:pointer}.postnow:hover{border-color:var(--go);color:var(--go)}
 </style>
 <link rel="stylesheet" href="/look.css">
 </head>
@@ -521,6 +522,7 @@ function cardHTML(p, showTime) {
       <div class="code"><span class="fname">${esc(title(p))}</span> <em>${esc(p.caption_no ? `Caption ${p.caption_no}` : p.language)}</em></div>
       <p class="cap">${esc(p.caption)}</p>
       ${p.notes.map(n => `<p class="note${/^(Filler|IG:)/.test(n) ? " fill" : ""}">${esc(n)}</p>`).join("")}
+      <button type="button" class="postnow" data-postnow="${esc(p.key)}">Post now on ${esc(p.group)}</button>
     </div></article>`;
 }
 function render() {
@@ -1169,6 +1171,20 @@ $("#nSave").onclick = async () => {
 
 load();
 </script>
-<script src="/nav.js"></script>
+<script src="/nav.js">
+document.addEventListener("click", async e => {
+  const b = e.target.closest && e.target.closest("[data-postnow]"); if (!b) return;
+  const p = S.plan.find(x => x.key === b.dataset.postnow); if (!p) return;
+  const n = S.plan.length;
+  if (!confirm(`Post ${title(p)} on ${p.group} right now (in about 3 minutes)?\n\nThis works even if ${p.group} already has its posts for today.`)) return;
+  b.disabled = true; b.textContent = "Sending…";
+  try {
+    const r = await fetch("/api/post-now", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({c: CID, key: p.key, date: S.date, time: S.time})});
+    const j = await r.json();
+    if (j.error) { toast(j.error); b.disabled = false; b.textContent = `Post now on ${p.group}`; return; }
+    toast(`Scheduled on ${j.group} at ${j.when}`); load();
+  } catch (_) { toast("Couldn't reach the Poster. Try again."); b.disabled = false; b.textContent = `Post now on ${p.group}`; }
+});
+</script>
 </body>
 </html>
