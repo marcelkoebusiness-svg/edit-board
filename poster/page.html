@@ -1174,6 +1174,7 @@ load();
 <script src="/nav.js">
 document.addEventListener("click", async e => {
   const b = e.target.closest && e.target.closest("[data-postnow]"); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
   const p = S.plan.find(x => x.key === b.dataset.postnow); if (!p) return;
   const n = S.plan.length;
   if (!confirm(`Post ${title(p)} on ${p.group} right now (in about 3 minutes)?\n\nThis works even if ${p.group} already has its posts for today.`)) return;
@@ -1184,7 +1185,7 @@ document.addEventListener("click", async e => {
     if (j.error) { toast(j.error); b.disabled = false; b.textContent = `Post now on ${p.group}`; return; }
     toast(`Scheduled on ${j.group} at ${j.when}`); load();
   } catch (_) { toast("Couldn't reach the Poster. Try again."); b.disabled = false; b.textContent = `Post now on ${p.group}`; }
-});
+}, true);
 </script>
 </body>
 </html>
