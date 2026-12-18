@@ -360,7 +360,8 @@ loadTabs(); load();
 setInterval(() => { if (!busy && !document.querySelector("#drafts :focus")) load(); }, 30000);
 window.addEventListener("focus", () => { if (!busy) load(); });
 </script>
-<script src="/nav.js">
+<script src="/nav.js"></script>
+<script>
 document.getElementById("proofBtn").addEventListener("click", async () => {
   try {
     const j = await fetch("/api/stories/proof?c=" + encodeURIComponent(CID)).then(r => r.json());

@@ -1171,7 +1171,8 @@ $("#nSave").onclick = async () => {
 
 load();
 </script>
-<script src="/nav.js">
+<script src="/nav.js"></script>
+<script>
 document.addEventListener("click", async e => {
   const b = e.target.closest && e.target.closest("[data-postnow]"); if (!b) return;
   e.stopPropagation(); e.preventDefault();
