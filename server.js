@@ -306,6 +306,25 @@ app.post("/api/poster/taken", posterAuth, async (req, res) => {
 });
 
 const archiver = require("archiver");
+// the files Marcel added to a demo, as one zip
+app.get("/api/zipv/:vid", need(), needR2, async (req, res) => {
+  const r = (await (await db()).query("SELECT data FROM docs WHERE coll = 'videos' AND id = $1 AND deleted = FALSE", [String(req.params.vid)])).rows[0];
+  const v = r && JSON.parse(r.data);
+  if (!v || !(v.assets || []).length) return res.status(404).send("Not found");
+  res.set("Content-Type", "application/zip").set("Content-Disposition", `attachment; filename="${safeName(v.name || "demo")} files.zip"`);
+  const zip = archiver("zip", { store: true });
+  zip.on("error", e => { console.error(e); res.destroy(e); });
+  zip.pipe(res);
+  for (const f of v.assets) {
+    const m = String(f.url || "").match(/\/f\/(u\/.+)$/); if (!m) continue;
+    const name = String(f.name || "file").split("/").map(x => safeName(x) || "file").join("/");
+    const obj = await r2.send(new GetObjectCommand({ Bucket: BUCKET, Key: decodeURIComponent(m[1]) })).catch(() => null);
+    if (!obj) continue;
+    await new Promise(ok => { zip.once("entry", ok); zip.append(obj.Body, { name }); });
+  }
+  zip.finalize();
+});
+
 // one folder of a ticket as a zip (for the editor)
 app.get("/api/zip/:tid/:fid", need(), needR2, async (req, res) => {
   const r = (await (await db()).query("SELECT data FROM docs WHERE coll = 'tickets' AND id = $1 AND deleted = FALSE", [String(req.params.tid)])).rows[0];
