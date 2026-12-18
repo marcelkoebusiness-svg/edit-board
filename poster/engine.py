@@ -898,6 +898,24 @@ def build_plan(settings, date_str=None, time_str=None, skipped=(), refresh_doc=F
         if full:
             issue("info", f"{', '.join(full)} already {'has' if len(full) == 1 else 'have'} {per} posts on "
                           f"{fmt_day(date_str)}, so this batch only fills the accounts that still have room.")
+    # videos you dragged to another account or time: {video key: {"group": name, "slot": n}}
+    placed = set()
+    gnames = [g["zernio_group"] for g in groups]
+    for key, pin in (settings.get("pins") or {}).items():
+        src = next(((gi, k) for gi in range(n_groups) for k, x in taken[gi].items()
+                    if x is not EXISTING and x[1]["key"] == key), None)
+        if not src or pin.get("group") not in gnames:
+            continue
+        tg, ts = gnames.index(pin["group"]), int(pin.get("slot") or 0)
+        if ts < 1 or taken[tg].get(ts) is EXISTING or (tg, ts) == src:
+            continue
+        here = taken[src[0]].pop(src[1])
+        other = taken[tg].pop(ts, None)
+        taken[tg][ts] = here
+        if other:
+            taken[src[0]][src[1]] = other
+        moved.pop(here[1]["key"], None)
+        placed.add(here[1]["key"])
     for gi in range(n_groups):
         for slot, x in sorted(taken[gi].items()):
             if x is EXISTING:
@@ -908,6 +926,8 @@ def build_plan(settings, date_str=None, time_str=None, skipped=(), refresh_doc=F
             if v["key"] in moved:
                 src_name, lang = moved[v["key"]]
                 notes.append(f"Filler from {src_name}" + (f" ({lang})" if lang else ""))
+            if v["key"] in placed:
+                notes.append("Placed here by you")
             notes += notes_for.get(s["code"], [])
             plan.append({
                 "key": v["key"], "file": v["file"], "code": s["code"], "version": v["version"], "fp": v["fp"],
@@ -1052,6 +1072,9 @@ def save_settings(new):
     s = load_settings()
     if "views_goal" in new:
         s["views_goal"] = max(0, int(new.get("views_goal") or 0))
+    if isinstance(new.get("pins"), dict):      # videos you dragged to another account / time
+        s["pins"] = {str(k)[:300]: {"group": str(v.get("group", ""))[:80], "slot": int(v.get("slot") or 0)}
+                     for k, v in list(new["pins"].items())[-200:] if isinstance(v, dict)}
     if "scripts_url" in new:
         s["scripts_url"] = (new.get("scripts_url") or "").strip()
     for k in ("first_post_time", "timezone", "minutes_between_posts"):

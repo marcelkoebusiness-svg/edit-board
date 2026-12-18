@@ -148,6 +148,7 @@ def state(cid, date=None, tm=None, refresh=False):
     data["kind"] = "scripts" if is_airlearn(cid) else "captions"
     data["brand"] = next((c["name"] for c in data["campaigns"] if c["id"] == data["campaign"]), "Airlearn")
     data["has_key"] = bool(key)
+    data["pins"] = engine.load_settings().get("pins", {}) if is_airlearn(cid) else {}
     try:
         data["ready"] = ready_files(cid)
     except OSError:

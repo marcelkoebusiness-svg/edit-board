@@ -297,6 +297,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .dacc input{width:18px!important;height:18px;flex:none;margin:0}.dacc em{display:block;font-style:normal;font-size:12px;opacity:.7}
 .disc{max-width:520px}.disc .foot{flex-wrap:wrap}
 .tablink.eb{font-weight:600}
+.slot-empty.dropover{border-color:var(--go);background:color-mix(in srgb,var(--go) 14%,transparent);color:var(--ink)}
 </style>
 <link rel="stylesheet" href="/look.css">
 </head>
@@ -512,7 +513,7 @@ function cardHTML(p, showTime) {
       <p class="cap">Caption was set when it was scheduled.</p>
       ${p.notes.map(n => `<p class="note">${esc(n)}</p>`).join("")}
     </div></article>`;
-  return `<article class="card" ${showTime ? `draggable="true" data-file="${esc(p.order_id || p.file)}"` : ""}>
+  return `<article class="card" ${showTime || !isCap() ? `draggable="true" data-file="${esc(p.order_id || p.file)}"` : ""}>
     <button class="thumb" data-play="${esc(p.key)}" aria-label="Play ${esc(title(p))}">${thumbHTML(p.file)}${tag}<span class="play"></span></button>
     <button class="skip" data-skip="${esc(p.skip_key || p.key)}" aria-label="Skip ${esc(title(p))}" title="Skip this video">
       <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l8 8M10 2 2 10"/></svg></button>
@@ -647,7 +648,8 @@ function render() {
           const w = S.missing.find(m => m.group === g.name && m.slot === s);
           const busy = (S.busy || []).some(b => b.group === g.name && b.slot === s);
           const free = S.empty.filter(e => e.group === g.name).length > 0;
-          h += `<div class="slot-empty">${busy ? "Already scheduled<br>(earlier batch)" : S.target && s <= S.slots_per_account && free ? "Empty slot<br>Drop one more video to fill it" : ""}</div>`;
+          const open = !busy && s <= S.slots_per_account;
+          h += `<div class="slot-empty" ${open ? `data-pg="${esc(g.name)}" data-ps="${s}"` : ""}>${busy ? "Already scheduled<br>(earlier batch)" : S.target && s <= S.slots_per_account && free ? "Empty slot<br>Drop one more video to fill it" : open ? "Empty slot" : ""}</div>`;
           return;
         }
         h += cardHTML(p);
@@ -894,16 +896,30 @@ document.addEventListener("dragend", () => {
 });
 document.addEventListener("dragover", e => {
   if (!dragFile) return;
-  const card = e.target.closest && e.target.closest(".card[draggable=true]");
-  document.querySelectorAll(".card.dropover").forEach(c => { if (c !== card) c.classList.remove("dropover"); });
+  const card = e.target.closest && (e.target.closest(".card[draggable=true]") || (!isCap() && e.target.closest(".slot-empty[data-pg]")));
+  document.querySelectorAll(".card.dropover,.slot-empty.dropover").forEach(c => { if (c !== card) c.classList.remove("dropover"); });
   if (card && card.dataset.file !== dragFile) { e.preventDefault(); card.classList.add("dropover"); }
 });
 document.addEventListener("drop", async e => {
   if (!dragFile) return;
   e.preventDefault(); e.stopPropagation();
   const card = e.target.closest && e.target.closest(".card[draggable=true]");
+  const slotEl = !isCap() && e.target.closest && e.target.closest(".slot-empty[data-pg]");
   const from = dragFile; dragFile = null;
-  document.querySelectorAll(".card.dragging,.card.dropover").forEach(c => c.classList.remove("dragging", "dropover"));
+  document.querySelectorAll(".card.dragging,.card.dropover,.slot-empty.dropover").forEach(c => c.classList.remove("dragging", "dropover"));
+  if (!isCap() && (slotEl || card)) {
+    // Airlearn: put the video on exactly that account and time (another video there swaps places)
+    const me = S.plan.find(p => p.file === from); if (!me) return;
+    const tgt = slotEl ? {group: slotEl.dataset.pg, slot: +slotEl.dataset.ps} : (() => { const o = S.plan.find(p => p.file === card.dataset.file); return o && o !== me ? {group: o.group, slot: o.slot} : null; })();
+    if (!tgt) return;
+    const pins = {...(S.pins || {})};
+    const other = card ? S.plan.find(p => p.file === card.dataset.file) : null;
+    pins[me.key] = tgt;
+    if (other) pins[other.key] = {group: me.group, slot: me.slot};
+    await api("/api/settings", {pins});
+    toast(slotEl ? `Moved to ${tgt.group}, slot ${tgt.slot}` : "Swapped"); load();
+    return;
+  }
   if (!card || card.dataset.file === from) return;
   const order = [...S.plan].sort((a, b) => a.when.localeCompare(b.when)).map(p => p.order_id || p.file);
   const i = order.indexOf(from), j = order.indexOf(card.dataset.file);
