@@ -106,6 +106,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .hibox{padding:10px;min-height:86px;justify-content:center}.hibox b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.hibox.done{border-style:solid;border-color:#0f8a4a;background:color-mix(in srgb,#0f8a4a 10%,transparent)}.hibox.done b{color:#0f8a4a}.hibox.bad{border-color:var(--bad)}
 .hibox .prog{width:80%}.hicl{gap:6px}.hibtn{margin-left:auto;flex:none}
 .vthumb{width:100%;height:100%;object-fit:cover;display:block;background:#111}.vthumb:not([src]){visibility:hidden}
+.tkind{display:flex;gap:6px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}.tkind button{flex:1;border:0;border-radius:10px;padding:11px 12px;font:inherit;font-weight:700;font-size:15px;background:transparent;color:var(--mid);cursor:pointer}.tkind button[aria-pressed=true]{background:#0b0d10;color:#c8ff2e}:root[data-look=night] .tkind button[aria-pressed=true]{background:linear-gradient(135deg,#4de8ff,#2f7bff);color:#041018}.tkind button:hover{color:var(--ink)}
 .prlist{display:flex;flex-direction:column;gap:8px}.prrow{position:relative;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .prrow .flag{position:static;flex:none}.prrow.on{border-color:var(--bad)}.prt{display:flex;flex-direction:column;min-width:0;flex:1}.prt span{font-size:13px;color:var(--mid)}
 .prd{font-size:13px;color:var(--mid);white-space:nowrap}.prd.hot{color:var(--bad);font-weight:700}
@@ -1289,11 +1290,11 @@ function drawTicketNow() {
   $("#veil").className = "veil mid";
   $("#veil").innerHTML = `<div class="panel center tpanel" role="dialog" aria-modal="true" aria-label="New editing ticket">
     <div class="ph"><h3>New editing ticket</h3><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <div class="tkind" role="group" aria-label="What do you need"><button type="button" aria-pressed="true">🎬 Videos from my footage</button><button type="button" data-mode="demo" aria-pressed="false">📱 A demo the editor makes (or fixes)</button></div>
     <div class="trow">
       <label class="tq"><span>Campaign</span><select class="tsel" data-k="campaign">${camps.map(c => `<option value="${esc(c.id)}" ${c.id === T.campaign ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
       <label class="tq"><span>Batch</span><input class="tin2" data-f="batch" value="${esc(T.batch)}"></label>
       <label class="tq" style="flex-basis:100%"><span>Notion link (script and brief)</span><input class="tin2" type="url" data-f="notion" value="${esc(T.notion)}" placeholder="https://www.notion.so/…"></label>
-      <button type="button" class="linkish" data-mode="demo" style="margin-left:auto">Or: ask the editor to make a demo</button>
     </div>
     <h4>1. References</h4>${formatsBar()}${refs}
     <button type="button" class="ghost" data-taddref style="align-self:flex-start">+ Another reference</button>
