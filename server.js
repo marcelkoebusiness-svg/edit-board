@@ -13,7 +13,7 @@ const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 
 const PORT = process.env.PORT || 3000;
 const PART = 16 * 1024 * 1024;                 // upload part size: 16 MB
-const COLLS = new Set(["campaigns", "videos", "tickets", "formats", "shares", "meta", "feedback"]);
+const COLLS = new Set(["campaigns", "videos", "tickets", "formats", "shares", "meta", "feedback", "demos"]);
 
 // ---------- database ----------
 let pool;
@@ -166,7 +166,7 @@ app.post("/api/doc", need(), async (req, res) => {
   let { coll, id: givenId, op, data } = req.body || {};
   if (!COLLS.has(coll)) return res.status(400).json({ error: "Unknown collection." });
   // editors may update videos and send ideas/bugs; everything else is Marcel's
-  const editorOk = (coll === "videos" && op === "update") || (coll === "feedback" && op === "add");
+  const editorOk = (coll === "videos" && op === "update") || (coll === "feedback" && op === "add") || (coll === "demos" && op === "add");
   if (req.user.role !== "owner" && !editorOk) return res.status(403).json({ error: "Only Marcel can do that." });
   if (coll === "feedback" && op === "add") {
     const text = String((data || {}).text || "").trim().slice(0, 3000);

@@ -107,6 +107,11 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .hibox .prog{width:80%}.hicl{gap:6px}.hibtn{margin-left:auto;flex:none}
 .vthumb{width:100%;height:100%;object-fit:cover;display:block;background:#111}.vthumb:not([src]){visibility:hidden}
 .tkind{display:flex;gap:6px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}.tkind button{flex:1;border:0;border-radius:10px;padding:11px 12px;font:inherit;font-weight:700;font-size:15px;background:transparent;color:var(--mid);cursor:pointer}.tkind button[aria-pressed=true]{background:#0b0d10;color:#c8ff2e}:root[data-look=night] .tkind button[aria-pressed=true]{background:linear-gradient(135deg,#4de8ff,#2f7bff);color:#041018}.tkind button:hover{color:var(--ink)}
+.libpanel{width:min(1000px,96vw)!important}.libtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.libtop .chips{flex:1}.libform{gap:10px}
+.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.libcard{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);display:flex;flex-direction:column}
+.libprev{position:relative;display:block;aspect-ratio:3/4;background:#111}.libprev .vthumb{width:100%;height:100%;object-fit:cover}
+.libc,.libv{position:absolute;top:8px;font-size:11px;font-weight:700;border-radius:999px;padding:3px 8px;background:rgba(255,255,255,.9);color:#111}.libc{left:8px}.libv{right:8px}.libv.busy{background:#fbbf24}
+.libb{padding:10px 12px;display:flex;flex-direction:column;gap:6px}.libact{display:flex;gap:6px;flex-wrap:wrap}.libact .ghost{font-size:12px;padding:6px 9px;text-decoration:none}
 .prlist{display:flex;flex-direction:column;gap:8px}.prrow{position:relative;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .prrow .flag{position:static;flex:none}.prrow.on{border-color:var(--bad)}.prt{display:flex;flex-direction:column;min-width:0;flex:1}.prt span{font-size:13px;color:var(--mid)}
 .prd{font-size:13px;color:var(--mid);white-space:nowrap}.prd.hot{color:var(--bad);font-weight:700}
@@ -219,6 +224,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
   <div class="top">
     <h1 class="turn" id="turn">Your turn</h1>
     <div class="sw" id="sw" role="group" aria-label="Test as" hidden><button type="button" data-role="me" aria-pressed="true">Me</button><button type="button" data-role="editor" aria-pressed="false">Editor</button></div>
+    <button type="button" class="prbtn" id="libBtn">📚 Demos</button>
     <button type="button" class="prbtn" id="prBtn" hidden>⚑ Priorities</button>
     <button type="button" class="fbbtn" id="fbBtn" hidden>💬 Idea or bug?</button>
     <button type="button" class="newt" id="addBtn" hidden>+ New editing ticket</button>
@@ -353,7 +359,7 @@ label.f input,label.f textarea,label.f select{border:1px solid var(--line);backg
       set: d => write(c, id, "set", d), update: d => write(c, id, "update", d), delete: () => write(c, id, "delete") }; },
     collection: c => ({
       onSnapshot: (f) => { (subs[c] ??= []).push(f); if (synced) setTimeout(() => f(snap(c)), 0); loop(); return () => {}; },
-      add: async d => { const id = await write(c, null, "add", d); return db.doc(c + "/" + id); } }),
+      add: async d => { const id = await write(c, null, "add", d); return Object.assign(db.doc(c + "/" + id), {id}); } }),
   };
   // upload one file straight to storage, in parts; onProgress(0..1)
   // at most 6 pieces go up at the same time over all files: with 20 clips at once R2 used to time out the slow ones
@@ -400,7 +406,7 @@ const safeUrl = u => { const t = String(u || "").trim(); return /^https:\/\//i.t
 const H = 3600e3, DAY = 24 * H;
 let db = null, me = {owner: false}, viewAsEditor = false;
 let camps = [], vids = [], pick = "all", openId = null, showList = null, expanded = {};
-let loaded = {c: false, v: false}, tickets = {}, formats = {}, shares = {}, runway = {}, feedback = [];
+let loaded = {c: false, v: false}, tickets = {}, formats = {}, shares = {}, runway = {}, feedback = [], library = [];
 
 const OPEN = ["todo", "editing", "review", "revision"];
 function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2400); }
@@ -660,7 +666,7 @@ function panelBusy() {
 let fixOpen = false;
 let fixFor = null, fixFiles = [];
 function renderPanel() {
-  if (fixOpen || HI) return;
+  if (fixOpen || HI || LIB) return;
   if (fixFor !== openId) { fixFiles.forEach(f => f.gone = true); fixFiles = []; fixFor = openId; }
   const old = $("#veil .panel"), top = old ? old.scrollTop : 0;
   renderPanelNow();
@@ -766,7 +772,7 @@ function renderPanelNow() {
   $("#veil").hidden = false;
 }
 function closePanel(stop) {
-  prOpen = false; HI = null;
+  prOpen = false; HI = null; LIB = null;
   if (queue.length) { queue = queue.filter(id => id !== openId); if (!stop && queue.length) { openId = queue[0]; fixOpen = false; T = null; renderPanel(); return; } queue = []; }
   openId = null; fixOpen = false; T = null; $("#veil").hidden = true; $("#veil").innerHTML = ""; render(); }
 
@@ -801,6 +807,7 @@ async function act(what, quiet) {
   }
   if (what === "approve") {
     await save(v, {status: "coach", approvedAt: now}, {kind: "approved", title: `v${v.version} approved by Marcel, sent to the coach`, text: note});
+    await demoToLibrary(v).catch(() => {});
     // videos that waited for this demo get their 24 hours from now
     for (const d of live().filter(x => x.demoId === v.id && x.status === "todo"))
       await db.doc("videos/" + d.id).update({due: new Date(Date.now() + DAY).toISOString()}).catch(() => {});
@@ -900,6 +907,84 @@ async function hiSend(btn) {
     await save(v, {status: "review", version: n, link, sentAt: now}, {kind: "review", title: `v${n} sent for review`, text: "", link, v: n}).catch(() => {});
   }
   toast(`${go.length} sent to Marcel`); HI = null; closePanel(true);
+}
+// ---------- Demos library: finished demos per campaign, for Marcel and the editors ----------
+let LIB = null;   // {cid: "" | campaign id, adding: bool}
+let libFile = null, libAssets = [];
+const libOf = cid => library.filter(d => d.campaign === cid && !d.retired);
+const libCur = d => (d.versions || [])[(d.versions || []).length - 1] || {};
+function openLibrary() { LIB = {cid: LIB?.cid || "", adding: false}; openId = null; drawLibrary(); $("#veil").hidden = false; }
+function drawLibrary() {
+  if (!LIB) return;
+  const list = library.filter(d => !d.retired && (!LIB.cid || d.campaign === LIB.cid));
+  const pan = $("#veil .libpanel"), top = pan ? pan.scrollTop : 0;
+  const keep = LIB.adding ? {name: $("#libName")?.value || "", camp: $("#libCamp")?.value || LIB.cid || ""} : null;
+  $("#veil").className = "veil mid";
+  $("#veil").innerHTML = `<div class="panel center libpanel" role="dialog" aria-modal="true" aria-labelledby="libh">
+    <div class="ph"><h2 id="libh">Demos</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <div class="libtop"><div class="chips">${[["", "All"], ...camps.map(c => [c.id, c.name])].map(([id, n]) => `<button type="button" class="chip" data-libcamp="${esc(id)}" aria-pressed="${LIB.cid === id}">${esc(n)}${id ? ` ${libOf(id).length}` : ""}</button>`).join("")}</div>
+      <button type="button" class="bopen sm" data-libadd>${LIB.adding ? "Cancel" : "+ Add a demo"}</button></div>
+    ${LIB.adding ? `<div class="box libform">
+      <label class="f">Name of the demo<input id="libName" type="text" placeholder="e.g. Spinner template" value="${esc(keep.name)}"></label>
+      <label class="f">Campaign<select id="libCamp"><option value="">Choose…</option>${camps.map(c => `<option value="${esc(c.id)}" ${keep.camp === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+      <label class="drop" data-drop="libfile"><input type="file" accept="video/*" hidden id="libFileIn">${libFile ? (libFile.key ? `<b>✓ ${esc(libFile.name)}</b><span>Drop another to replace it</span>` : libFile.err ? `<b>Upload failed</b><span>Drop it again</span>` : `<b>${esc(libFile.name)}</b><span class="prog"><i id="libProg" style="width:${Math.round((libFile.p || 0) * 100)}%"></i></span>`) : `<b>Drop the demo video here</b><span>or click to choose it</span>`}</label>
+      <label class="drop" data-drop="libassets"><input type="file" multiple hidden id="libAssetsIn"><b>Source files (optional)</b><span>screen recordings, voice-over, project files…</span></label>
+      <div class="fixfiles">${libAssets.map((f, i) => `<div class="ffrow"><span class="ffn">${esc(f.name)}</span>${f.url ? `<span class="ok">✓</span>` : f.err ? `<span class="tneed">failed</span>` : `<span class="prog"><i style="width:${Math.round((f.p || 0) * 100)}%"></i></span>`}<button type="button" class="tcx" data-libadel="${i}" aria-label="Remove ${esc(f.name)}">×</button></div>`).join("")}</div>
+      <button type="button" class="bgo" data-libsave>Save to Demos</button></div>` : ""}
+    <div class="libgrid">${list.length ? list.map(d => { const c = libCur(d), n = (d.versions || []).length, busy = d.pending && vids.some(v => v.id === d.pending && OPEN.concat("review").includes(v.status));
+      return `<div class="libcard"><a class="libprev" href="${esc(safeUrl(c.url) || "#")}" data-play="${esc(safeUrl(c.url) || "")}" data-pname="${esc(d.name)}" aria-label="Play ${esc(d.name)}">${safeUrl(c.url) ? frame(safeUrl(c.url), c.mime) : ""}<span class="libc">${esc(campName(d.campaign))}</span><span class="libv ${busy ? "busy" : ""}">${busy ? "being updated" : "v" + n}</span></a>
+        <div class="libb"><b>${esc(d.name)}</b><span class="hint">${d.source === "board" ? "Made on the board" : "Added by " + esc(d.by || "Marcel")} · ${new Date(d.updated || d.created).toLocaleDateString("en-GB", {day: "numeric", month: "short"})}</span>
+        <div class="libact"><a class="ghost" href="${esc(safeUrl(c.url))}?dl=1">↓ Download</a>${me.owner ? `<button type="button" class="ghost" data-libnew="${esc(d.id)}" title="Ask your editor for a new version" ${busy ? "disabled" : ""}>↻ New version</button><button type="button" class="ghost" data-libret="${esc(d.id)}" title="Retire this demo" aria-label="Retire ${esc(d.name)}">🗑</button>` : ""}</div>
+        ${n > 1 || (d.assets || []).length ? `<details><summary>${[n > 1 ? `${n - 1} earlier ${n === 2 ? "version" : "versions"}` : "", (d.assets || []).length ? `${d.assets.length} source ${d.assets.length === 1 ? "file" : "files"}` : ""].filter(Boolean).join(" · ")}</summary><ul class="flist">
+          ${(d.versions || []).slice(0, -1).reverse().map((x, i) => `<li><a href="${esc(safeUrl(x.url))}" data-play="${esc(safeUrl(x.url))}" data-pname="${esc(d.name)} v${n - 1 - i}">v${n - 1 - i}</a> <span class="hint">${new Date(x.at).toLocaleDateString("en-GB", {day: "numeric", month: "short"})}</span></li>`).join("")}
+          ${(d.assets || []).map(a => `<li><a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.name)}</a></li>`).join("")}</ul></details>` : ""}</div></div>`; }).join("")
+      : `<p class="empty">No demos ${LIB.cid ? "for " + esc(campName(LIB.cid)) + " " : ""}yet. Approved demos from the board land here by themselves, or add one with “+ Add a demo”.</p>`}</div></div>`;
+  const p2 = $("#veil .libpanel"); if (p2) p2.scrollTop = top;
+}
+function libUpload(file) {
+  libFile = {name: file.name, mime: file.type, size: file.size, p: 0}; const f = libFile; drawLibrary();
+  ebUpload(file, p => { f.p = p; const i = $("#libProg"); if (i) i.style.width = Math.round(p * 100) + "%"; }, () => libFile !== f)
+    .then(r => { if (libFile !== f) return; f.key = r.id; f.url = ebFileUrl(r.id); drawLibrary(); }).catch(() => { if (libFile === f) { f.err = true; drawLibrary(); } });
+}
+function libAddAssets(list) {
+  for (const file of list) { const f = {name: file.name, size: file.size, mime: file.type, p: 0}; libAssets.push(f);
+    ebUpload(file, p => { f.p = p; }, () => !!f.gone).then(r => { if (f.gone) return; f.url = ebFileUrl(r.id); drawLibrary(); }).catch(() => { f.err = true; drawLibrary(); }); }
+  drawLibrary();
+}
+async function libSave(btn) {
+  const name = ($("#libName")?.value || "").trim(), cid = $("#libCamp")?.value || "";
+  if (!name) { toast("Give the demo a name"); $("#libName")?.focus(); return; }
+  if (!cid) { toast("Choose the campaign"); $("#libCamp")?.focus(); return; }
+  if (!libFile?.key) { toast(libFile && !libFile.err ? "Wait until the demo has uploaded" : "Drop the demo video first"); return; }
+  if (libAssets.some(f => !f.url && !f.err)) { toast("Wait until the source files have uploaded"); return; }
+  btn.disabled = true;
+  const now = new Date().toISOString();
+  await db.collection("demos").add({name, campaign: cid, source: "added", by: me.name || (me.owner ? "Marcel" : "editor"), created: now, updated: now, retired: false,
+    versions: [{url: libFile.url, key: libFile.key, name: libFile.name, mime: libFile.mime || "", size: libFile.size || 0, at: now}],
+    assets: libAssets.filter(f => f.url).map(({name, url, size, mime}) => ({name, url, size: size || 0, mime: mime || ""}))});
+  libFile = null; libAssets = []; LIB.adding = false; LIB.cid = cid; toast("Saved to Demos"); drawLibrary();
+}
+// an approved demo from the board goes into the library (a new version of the saved one, or a new demo)
+async function demoToLibrary(v) {
+  if (v.kind !== "demo" || !safeUrl(v.link)) return;
+  const now = new Date().toISOString(), key = (String(v.link).match(/\/f\/(.+)$/) || [])[1] || "";
+  const ver = {url: v.link, key: decodeURIComponent(key), name: v.name, mime: "video/mp4", size: 0, at: now, video: v.id};
+  const d = v.libId && library.find(x => x.id === v.libId);
+  if (d) await db.doc("demos/" + d.id).update({versions: [...(d.versions || []), ver], pending: "", updated: now});
+  else if (!library.some(x => (x.versions || []).some(y => y.video === v.id)))
+    await db.collection("demos").add({name: v.name.replace(/\s*\(v\d+\)$/, ""), campaign: v.campaign, source: "board", by: "board", created: now, updated: now, retired: false, versions: [ver], assets: v.assets || []});
+}
+async function libNewVersion(id) {
+  const d = library.find(x => x.id === id); if (!d) return;
+  const what = prompt(`What should change in “${d.name}”?\n\nYour editor gets a demo ticket with the current version to fix.`);
+  if (!what || !what.trim()) return;
+  const c = libCur(d), n = (d.versions || []).length, now = Date.now();
+  const ref = await db.collection("videos").add({campaign: d.campaign, batch: "", kind: "demo", name: `${d.name} (v${n + 1})`, brief: what.trim(), ref: "", info: "",
+    file: c.key || "", fileName: c.name || d.name, assets: d.assets || [], libId: d.id, status: "todo", version: 0, round: 0, link: "", priority: true, blocks: false,
+    created: new Date(now).toISOString(), due: new Date(now + DAY).toISOString(),
+    history: [{at: new Date(now).toISOString(), by: "marcel", kind: "added", title: `New version of the saved demo “${d.name}” asked`, text: what.trim()}]});
+  await db.doc("demos/" + d.id).update({pending: ref.id || ref});
+  toast("Sent to your editor");
 }
 function openFeedback() {
   openId = null;
@@ -1171,6 +1256,8 @@ document.addEventListener("drop", e => {
   if (HI && !z && files.length) { hiMatch(files); return; }
   if (z && z.dataset.drop === "fixfiles") { if (files.length) addFixFiles(files); else toast("Drop the file itself, from Finder"); return; }
   if (z && z.dataset.drop === "hook") { if (files.length) changeHook(files[0]); else toast("Drop the video file itself, from Finder"); return; }
+  if (z && z.dataset.drop === "libfile" && LIB) { if (files[0]) libUpload(files[0]); return; }
+  if (z && z.dataset.drop === "libassets" && LIB) { if (files.length) libAddAssets(files); return; }
   if (z && z.dataset.drop === "demoassets") {
     const ents = [...(e.dataTransfer?.items || [])].map(it => it.webkitGetAsEntry?.()).filter(Boolean);
     if (ents.some(en => en.isDirectory)) { Promise.all(ents.map(en => en.isDirectory ? readDir(en, en.name + "/").then(l => l.map(x => Object.defineProperty(x.f, "webkitRelativePath", {value: x.path}))) : new Promise(ok => en.file(f => ok([f]), () => ok([]))))).then(a => addDemoFiles(a.flat())); return; }
@@ -1298,7 +1385,7 @@ function drawTicketNow() {
     <b>Video type</b>
     <div class="chips">${VTYPES.map(t => `<button type="button" class="chip" data-ttype="${ri}|${esc(t)}" aria-pressed="${r.types.includes(t)}">${esc(t)}</button>`).join("")}</div>
     <b>Instructions</b>
-    <div class="tgrid">${ASK.map(([k, label, opts]) => `<label class="tq"><span>${esc(label)}</span>${sel(k, k === "demo" && demos.length ? [...opts, ...demos.map(d => "Use the board demo: " + d.name)] : opts, r.a[k], ri)}</label>`).join("")}</div>
+    <div class="tgrid">${ASK.map(([k, label, opts]) => `<label class="tq"><span>${esc(label)}</span>${sel(k, k === "demo" ? [...opts, ...demos.map(d => "Use the board demo: " + d.name), ...libOf(T.campaign).map(d => "Use the saved demo: " + d.name)] : opts, r.a[k], ri)}</label>`).join("")}</div>
     ${T.campaign && !demos.length ? `<span class="hint">Demo needs fixing first? There's no demo on the board for ${esc(campName(T.campaign))} yet. <button type="button" class="linkish" data-mode="demo">Make the demo ticket first</button>, then come back here and pick “Use the board demo”.</span>` : ""}
     ${r.a.hook === "My own words" ? `<label class="tq"><span>Your hook text</span><input class="tin2" data-ri="${ri}" data-f="hookText" value="${esc(r.hookText)}"></label>` : ""}
     <label class="tq"><span>Spell these exactly (brand names, @handles)</span><input class="tin2" data-ri="${ri}" data-f="spell" value="${esc(r.spell)}" placeholder="e.g. OpenArt, @openart.ai"></label>
@@ -1558,7 +1645,7 @@ function brief(v) {
   out.push(a.speed + ".");
   out.push({"Cut it all": "Cut all dead space.", "Only cut the long gaps": "Only cut the long gaps.", "Same as reference": "Dead space: same as the reference."}[a.dead]);
   out.push(`Music: ${a.music.toLowerCase()}.`, `Captions: ${a.captions.toLowerCase()}${a.captions === "No captions" || a.place === a.captions ? "" : ", placed " + a.place.toLowerCase().replace("same as reference", "like the reference")}.`, `Ending: ${a.ending.toLowerCase()}.`);
-  out.push(a.demo.startsWith("Use the board demo: ") ? `Demo: use “${a.demo.slice(20)}” from the board.` : a.demo.startsWith("It's in") ? "Demo: it's in the footage (the clip tagged Demo)." : `Demo: ${a.demo.toLowerCase()}.`);
+  out.push(a.demo.startsWith("Use the saved demo: ") ? `Demo: use the saved demo “${a.demo.slice(20)}” (under Your clips).` : a.demo.startsWith("Use the board demo: ") ? `Demo: use “${a.demo.slice(20)}” from the board.` : a.demo.startsWith("It's in") ? "Demo: it's in the footage (the clip tagged Demo)." : `Demo: ${a.demo.toLowerCase()}.`);
   if (r.spell) out.push(`Spell exactly: ${r.spell}`);
   if (r.extra) out.push(r.extra);
   const mine = t.clips.filter(c => (c.ref || 0) === (v.refIndex || 0));
@@ -1566,6 +1653,8 @@ function brief(v) {
   const seen = new Set();
   const other = mine.filter(c => c.tag && c.tag !== "hook" && c.tag !== "hookdemo" && c.tag !== "skip").concat(r.savedClips || []).filter(c => !seen.has(c.id) && seen.add(c.id));
   const folders = (t.folders || []).filter(F => F.ref === -1 || F.ref === (v.refIndex || 0));
+  const sd = a.demo.startsWith("Use the saved demo: ") ? library.find(d => d.campaign === v.campaign && d.name === a.demo.slice(20)) : null;
+  if (sd && safeUrl(libCur(sd).url)) other.push({id: "lib" + sd.id, name: `${sd.name} (v${(sd.versions || []).length})`, url: libCur(sd).url, mime: "video/mp4", tag: "demo"});
   return {ref: r, lines: out, hook, other, folders, tid: v.ticketId, types: r.types, notion: safeUrl(r.notion) || safeUrl(t.notion) || safeUrl(camp(v.campaign).notion)};
 }
 
@@ -1645,6 +1734,13 @@ document.addEventListener("click", async e => {
   else if (t.dataset.act) act(t.dataset.act).catch(() => {});
   if (t.id === "addBtn") openTicket();
   if (t.id === "prBtn") openPriorities();
+  if (t.id === "libBtn") { openLibrary(); return; }
+  if (t.dataset.libcamp !== undefined && LIB) { LIB.cid = t.dataset.libcamp; drawLibrary(); return; }
+  if (t.dataset.libadd !== undefined && LIB) { LIB.adding = !LIB.adding; if (!LIB.adding) { libFile = null; libAssets.forEach(f => f.gone = true); libAssets = []; } drawLibrary(); return; }
+  if (t.dataset.libsave !== undefined && LIB) { await libSave(t); return; }
+  if (t.dataset.libadel !== undefined && LIB) { const f = libAssets[+t.dataset.libadel]; if (f) { f.gone = true; libAssets.splice(+t.dataset.libadel, 1); drawLibrary(); } return; }
+  if (t.dataset.libnew && me.owner) { await libNewVersion(t.dataset.libnew); return; }
+  if (t.dataset.libret && me.owner) { const d = library.find(x => x.id === t.dataset.libret); if (d && confirm(`Retire “${d.name}”? It disappears from Demos and from the ticket list.`)) await db.doc("demos/" + d.id).update({retired: true, updated: new Date().toISOString()}); return; }
   if (t.id === "fbBtn") openFeedback();
   if (t.dataset.handin) { openHandIn(t.dataset.handin); return; }
   if (t.dataset.hisend !== undefined && HI) { await hiSend(t); return; }
@@ -1737,6 +1833,8 @@ document.addEventListener("change", async e => {
   if (e.target.dataset?.clipfiles !== undefined) { tAddFiles([...e.target.files]); e.target.value = ""; return; }
   if (e.target.dataset?.editfile !== undefined) { editUpload(e.target.files[0]); e.target.value = ""; return; }
   if (e.target.id === "aFile") { addUpload(e.target.files[0]); return; }
+  if (e.target.id === "libFileIn" && LIB) { if (e.target.files[0]) libUpload(e.target.files[0]); return; }
+  if (e.target.id === "libAssetsIn" && LIB) { libAddAssets([...e.target.files]); e.target.value = ""; return; }
   if (e.target.id === "aAssets" || e.target.id === "aAssetsDir") { addDemoFiles([...e.target.files]); e.target.value = ""; return; }
   if (e.target.dataset?.hifile && HI) { hiUpload(e.target.dataset.hifile, e.target.files[0]); return; }
   if (e.target.dataset?.hiall !== undefined && HI) { hiMatch([...e.target.files]); e.target.value = ""; return; }
@@ -1774,6 +1872,7 @@ render();
   }, () => { clearTimeout(timer); status("The board's data isn't available right now."); });
   db.collection("feedback").onSnapshot(s => { feedback = s.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => (b.at || "").localeCompare(a.at || "")); if (loaded.v) render(); }, () => {});
   db.collection("meta").onSnapshot(s => { const d = s.docs.find(x => x.id === "runway"); runway = d ? d.data().campaigns || {} : {}; if (loaded.v) render(); }, () => {});
+  db.collection("demos").onSnapshot(s => { library = s.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => (b.updated || b.created || "").localeCompare(a.updated || a.created || "")); if (LIB) drawLibrary(); }, () => {});
   db.collection("shares").onSnapshot(s => { shares = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); }, () => {});
   db.collection("formats").onSnapshot(s => { formats = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (T && !document.activeElement?.matches?.(".tpanel input, .tpanel textarea")) drawTicket(); }, () => {});
   db.collection("tickets").onSnapshot(s => { tickets = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (openId && !panelBusy()) renderPanel(); }, () => {});
