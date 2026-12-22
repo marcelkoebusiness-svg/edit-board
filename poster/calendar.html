@@ -59,6 +59,8 @@ section > p.lead { color: var(--mid); margin: 0 0 16px; }
 .run.r-ok .when { color: var(--go); } .run.r-soon .when { color: var(--warn); } .run.r-now .when { color: var(--stop); }
 .rbar { height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--mid) 18%, transparent); display: flex; overflow: hidden; margin: 4px 0 2px; }
 .rbar i { display: block; height: 100%; } .s { background: var(--go); } .p { background: color-mix(in srgb, var(--go) 70%, #3b82f6); } .a { background: color-mix(in srgb, var(--go) 45%, #3b82f6); } .v { background: #8b5cf6; } .e { background: #94a3b8; }
+.srun { text-decoration: none; color: inherit; } .srun:hover { border-color: var(--mid); }
+.sdays { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; margin: 4px 0 2px; } .sdays i { height: 10px; border-radius: 3px; } .sdays i.y { background: var(--go); } .sdays i.n { background: color-mix(in srgb, var(--stop) 55%, transparent); }
 .rps { display: flex; flex-wrap: wrap; gap: 4px 12px; } .rp { font-size: 13px; color: var(--mid); display: inline-flex; align-items: center; gap: 5px; } .rp i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; } .rp b { color: var(--ink, inherit); font-weight: 700; }
 .badge { justify-self: start; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
 .badge.ok { background: var(--go-soft); color: var(--go); }
@@ -174,6 +176,12 @@ dialog::backdrop { background: rgba(0,0,0,.5); }
 <main>
   <h1>Calendar</h1>
   <p class="sub" id="sub">What went out, what's coming, and when to record again.</p>
+
+  <section id="storySec" hidden>
+    <h2>When to post new stories</h2>
+    <p class="lead">One story a day. Each block is a day of the next 2 weeks: filled = story scheduled, red = still needs one.</p>
+    <div class="runway" id="storyRun"></div>
+  </section>
 
   <section>
     <h2>When to record again</h2>
@@ -320,8 +328,21 @@ function renderRunway() {
       <div class="rps">${segs.map(([cl, d, n, t]) => n ? `<span class="rp"><i class="${cl}"></i><b>${n}</b> ${t}</span>` : "").join("") || `<span class="rp">nothing coming</span>`}</div></div>`;
   }).join("");
 }
+function renderStories() {
+  const L = D.stories || [];
+  $("#storySec").hidden = !L.length;
+  $("#storyRun").innerHTML = L.map(c => {
+    const state = c.covered === 0 ? "now" : c.covered <= 2 ? "soon" : "ok";
+    const when = c.covered === 0 ? "Today" : c.covered === 1 ? "Tomorrow" : fmtShort(c.gap);
+    return `<a class="run r-${state} srun" href="/stories?c=${encodeURIComponent(c.id)}"><h3>${esc(c.name)} <span>${c.covered} ${c.covered === 1 ? "day" : "days"} covered</span></h3>
+      <div class="when"><small>${c.covered === 0 ? "No story yet for" : "New story needed by"}</small>${esc(when)}</div>
+      <div class="sdays">${c.days.map(([d, ok]) => `<i class="${ok ? "y" : "n"}" title="${esc(fmtShort(d))}: ${ok ? "story scheduled" : "no story yet"}"></i>`).join("")}</div>
+      <div class="rps"><span class="rp"><i class="s"></i><b>${c.planned}</b> ${c.planned === 1 ? "day" : "days"} with a story (next 2 weeks)</span>${c.drafts ? `<span class="rp"><i class="e"></i><b>${c.drafts}</b> not scheduled yet</span>` : ""}</div></a>`;
+  }).join("");
+}
 function render() {
   renderStatus();
+  renderStories();
   if (!D.posts.length) {
     renderRunway();
     $("#board").innerHTML = `<div class="empty">Nothing scheduled yet. Once you schedule posts, they show up here.</div>`; $("#week").innerHTML = ""; return;
