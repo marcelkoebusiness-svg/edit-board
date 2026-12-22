@@ -503,7 +503,7 @@ function render() {
   let mine, html;
   if (R) {
     const review = all.filter(v => v.status === "review").sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || (a.sentAt || "").localeCompare(b.sentAt || ""));
-    const coach = all.filter(v => v.status === "coach").sort((a, b) => (a.approvedAt || "").localeCompare(b.approvedAt || ""));
+    const coach = all.filter(v => v.status === "coach" && v.kind !== "demo").sort((a, b) => (a.approvedAt || "").localeCompare(b.approvedAt || ""));
     mine = review.length + coach.length;
     const strip = l => `<span class="gstrip">${l.slice(0, 4).map(v => thumb(v)).join("")}${l.length > 4 ? `<span class="more4">+${l.length - 4}</span>` : ""}</span>`;
     const delB = v => me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : "";
@@ -517,7 +517,7 @@ function render() {
         <span class="nm">${esc(l.length === 1 ? l[0].name : gTitle(l))}</span><b>Send to your campaign manager</b><span class="tl">${esc(l.length === 1 ? gTitle(l) : gSub(l))}</span></div>${l.length === 1 ? delB(l[0]) : ""}</div>
         <button type="button" class="bshare" data-share="${esc(k)}">🔗 Copy the link for Discord</button>
         <div class="two"><button type="button" class="bgo" data-coachall="${esc(k)}">Manager: ${l.length === 1 ? "good" : "all good"}</button><button type="button" class="bno" ${l.length === 1 ? `data-fix="${esc(l[0].id)}" data-coach="1"` : `data-coachgrp="${esc(k)}"`}>Manager: fix ${l.length === 1 ? "it" : "one"}</button></div></div>`).join("");
-    const working = all.filter(v => ["todo", "editing", "revision"].includes(v.status)).length, ready = all.filter(v => v.status === "done").length;
+    const working = all.filter(v => ["todo", "editing", "revision"].includes(v.status)).length, ready = all.filter(v => v.status === "done" && v.kind !== "demo").length;
     $("#quiet").innerHTML = `Editor is working on: ${working} · Ready to post: ${ready} ·
       ${coach.length ? `<button type="button" id="copyCoach">Copy links for Discord</button> ·` : ""} <button type="button" id="openAll">All videos and settings</button>`;
   } else {
@@ -562,8 +562,8 @@ function renderFull() {
   const todo = all.filter(v => ["todo", "editing"].includes(v.status) && inCamp(v)).sort(byPrio);
   const review = all.filter(v => v.status === "review" && inCamp(v)).sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || (a.sentAt || "").localeCompare(b.sentAt || ""));
   const rev = all.filter(v => v.status === "revision" && inCamp(v)).sort(byPrio);
-  const coach = all.filter(v => v.status === "coach" && inCamp(v));
-  const ready = all.filter(v => v.status === "done" && inCamp(v));
+  const coach = all.filter(v => v.status === "coach" && v.kind !== "demo" && inCamp(v));
+  const ready = all.filter(v => v.status === "done" && v.kind !== "demo" && inCamp(v));
   const late = todo.filter(isLate).length, lateRev = rev.filter(isLate).length;
   const R = reviewer();
 
@@ -642,7 +642,7 @@ function renderFull() {
   $("#lanes").innerHTML = lane("t", "To edit", todo, !R, "todo") + lane("r", R ? "Your review" : "Marcel's review", review, R, "review") + lane("v", "Revisions", rev, !R, "revision");
 
   // score: right the first time (no revision from Marcel or the coach), last 30 days
-  const recent = vids.filter(v => v.status === "done" && inCamp(v) && Date.now() - new Date(v.doneAt).getTime() < 30 * DAY);
+  const recent = vids.filter(v => v.status === "done" && v.kind !== "demo" && inCamp(v) && Date.now() - new Date(v.doneAt).getTime() < 30 * DAY);
   const first = recent.filter(v => !v.round).length;
   const coachBack = vids.filter(v => inCamp(v)).reduce((n, v) => n + (v.history || []).filter(h => h.kind === "revision" && h.coach && Date.now() - new Date(h.at).getTime() < 30 * DAY).length, 0);
   $("#foot").innerHTML = `<button type="button" data-list="coach">With your coach (${coach.length})</button> · <button type="button" data-list="done">Ready to post (${ready.length})</button>
@@ -759,7 +759,8 @@ function renderPanelNow() {
       ${v.demo ? `<span><b>Demo to use:</b> ${esc(v.demo)}${(() => { const d = vids.find(x => x.id === v.demoId); return d ? (OPEN.includes(d.status) ? " (still being made)" : " (approved)") : ""; })()}</span>` : ""}
       ${(() => { const d = vids.find(x => x.id === v.demoId); const u = safeUrl(d ? d.link : v.demoLink); return u ? `<a class="file" href="${esc(u)}" target="_blank" rel="noopener"><span>Open the demo${d ? ` (v${d.version})` : ""}</span><span>↗</span></a>` : ""; })()}</div>` : ""}
     ${!v.ticketId && safeUrl(camp(v.campaign).notion) ? `<a class="file" href="${esc(safeUrl(camp(v.campaign).notion))}" target="_blank" rel="noopener"><span>Script and reference (Notion)</span><span>↗</span></a>` : ""}
-    ${v.status === "done" && me.owner && !viewAsEditor ? `<div class="box" style="gap:8px"><b>Ready to post</b>
+    ${v.status === "done" && v.kind === "demo" ? `<div class="box" style="gap:8px"><b>Approved: saved in 📚 Demos</b><span class="hint">Demos don't go to the Poster.</span></div>` : ""}
+    ${v.status === "done" && v.kind !== "demo" && me.owner && !viewAsEditor ? `<div class="box" style="gap:8px"><b>Ready to post</b>
       <span class="hint">${v.posterTaken ? "✓ Already picked up by the Poster." : "The Poster on your Mac picks this up automatically. You can also download it."}</span>
       ${safeUrl(v.link) ? `<a class="linkbtn" href="${esc(safeUrl(v.link))}?dl=1"><span>Download the video</span><span>↓</span></a>` : ""}</div>` : ""}
     ${newest ? `<a class="file new" href="${esc(newest)}" target="_blank" rel="noopener"><span>Newest edit: v${v.version}</span><span>↗</span></a>` : ""}
@@ -807,12 +808,13 @@ async function act(what, quiet) {
     toast("Sent to Marcel"); closePanel();
   }
   if (what === "approve") {
-    await save(v, {status: "coach", approvedAt: now}, {kind: "approved", title: `v${v.version} approved by Marcel, sent to the coach`, text: note});
+    if (v.kind === "demo") await save(v, {status: "done", approvedAt: now, doneAt: now}, {kind: "approved", title: `v${v.version} approved by Marcel, saved in Demos`, text: note});
+    else await save(v, {status: "coach", approvedAt: now}, {kind: "approved", title: `v${v.version} approved by Marcel, sent to the coach`, text: note});
     await demoToLibrary(v).catch(() => {});
     // videos that waited for this demo get their 24 hours from now
     for (const d of live().filter(x => x.demoId === v.id && x.status === "todo"))
       await db.doc("videos/" + d.id).update({due: new Date(Date.now() + DAY).toISOString()}).catch(() => {});
-    if (!quiet) { toast("Approved"); closePanel(); }
+    if (!quiet) { toast(v.kind === "demo" ? "Approved and saved in 📚 Demos" : "Approved"); closePanel(); }
   }
   if (what === "toready") return;
   if (what === "coachok") { await save(v, {status: "done", doneAt: now}, {kind: "approved", title: "Coach approved: ready to post"}); if (!quiet) { toast("Ready to post"); closePanel(); } }

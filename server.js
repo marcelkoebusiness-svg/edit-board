@@ -248,7 +248,7 @@ app.get("/api/poster/ready", posterAuth, needR2, async (req, res) => {
   const camps = Object.fromEntries((await p.query("SELECT id, data FROM docs WHERE coll = 'campaigns' AND deleted = FALSE")).rows.map(r => [r.id, JSON.parse(r.data).name]));
   const out = [];
   for (const v of vids) {
-    if (v.status !== "done" || v.archived || v.posterTaken) continue;
+    if (v.status !== "done" || v.archived || v.posterTaken || v.kind === "demo") continue;   // demos only go to the Demos library
     const m = String(v.link || "").match(/\/f\/(u\/.+)$/);
     if (!m) continue;
     const key = decodeURIComponent(m[1]);
