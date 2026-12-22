@@ -1072,6 +1072,10 @@ def save_settings(new):
     s = load_settings()
     if "views_goal" in new:
         s["views_goal"] = max(0, int(new.get("views_goal") or 0))
+    if isinstance(new.get("links"), dict):      # quick links per campaign on the Home page
+        s["links"] = {str(k)[:40]: [{"label": str(l.get("label", ""))[:60] or "Link", "url": str(l.get("url", ""))[:500]}
+                                    for l in v if isinstance(l, dict) and str(l.get("url", "")).startswith("https://")][:20]
+                      for k, v in new["links"].items() if isinstance(v, list)}
     if isinstance(new.get("pins"), dict):      # videos you dragged to another account / time
         s["pins"] = {str(k)[:300]: {"group": str(v.get("group", ""))[:80], "slot": int(v.get("slot") or 0)}
                      for k, v in list(new["pins"].items())[-200:] if isinstance(v, dict)}

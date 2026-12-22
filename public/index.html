@@ -317,7 +317,7 @@ label.f input,label.f textarea,label.f select{border:1px solid var(--line);backg
 .hist li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--faint);margin-top:7px;flex:none}
 .hist li.k-review::before{background:var(--go)}.hist li.k-revision::before{background:#c99a2e}.hist li.k-approved::before{background:var(--go)}
 .hist p{margin:0;white-space:pre-line}
-.danger{border:0;background:none;color:var(--bad);text-decoration:underline;align-self:flex-start;padding:4px}
+.danger{border:1px solid var(--bad);background:none;color:var(--bad);border-radius:999px;align-self:flex-start;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;font-weight:500}
 </style>
 <div id="veil" class="veil" hidden></div>
@@ -767,7 +767,8 @@ function renderPanelNow() {
     <details><summary style="cursor:pointer;color:var(--mid);padding:6px 0">More: history${me.owner ? " and settings" : ""}</summary>
     <div style="display:flex;flex-direction:column;gap:14px;margin-top:10px">${ownerTools}
     <ul class="hist">${hist}</ul>
-    ${me.owner ? `<button type="button" class="danger" data-act="delete">Remove this video from the board</button>` : ""}</div></details>
+    </div></details>
+    ${me.owner && v.status !== "done" ? `<button type="button" class="danger" data-act="delete">🗑 Can't use it anymore? Delete this video</button>` : me.owner ? `<button type="button" class="danger" data-act="delete">🗑 Delete this video</button>` : ""}
   </div>`;
   $("#veil").hidden = false;
 }
@@ -828,8 +829,8 @@ async function act(what, quiet) {
   }
   if (what === "delete") {
     const b = $("[data-act=delete]");
-    if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Click again to remove it for good"; return; }
-    try { await db.doc("videos/" + v.id).delete(); toast("Removed"); closePanel(); } catch (e) { toast("Couldn't remove it."); }
+    if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Sure? Click again to delete it for good"; return; }
+    try { await db.doc("videos/" + v.id).delete(); toast("Deleted"); closePanel(); } catch (e) { toast("Couldn't remove it."); }
   }
 }
 

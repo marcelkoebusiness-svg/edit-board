@@ -92,6 +92,10 @@ main{position:relative;max-width:1400px;margin:0 auto;padding:34px max(3vw,16px)
   .eb .tiles a:first-child{background:var(--hot);color:var(--hotink)}
   :root[data-theme=dark] .eb .tiles a:first-child{box-shadow:inset 0 0 0 1px rgba(255,170,60,.4)}
   .eb .tiles a span{font-weight:400;font-size:14px;color:var(--mid)}
+  .qlinks{grid-column:1/-1;display:flex;flex-direction:column;gap:14px}.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+  .qcamp{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--cardline)}.qbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .qlink{display:inline-flex;align-items:center;border:1px solid var(--cardline);border-radius:999px;overflow:hidden}.qlink a{padding:6px 12px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}.qlink a:hover{color:var(--good)}
+  .qx{border:0;border-left:1px solid var(--cardline);background:transparent;color:var(--mid);padding:6px 9px;cursor:pointer}.qadd{border:1px dashed var(--cardline);background:transparent;color:var(--mid);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
   .viral{grid-column:1/-1;display:flex;flex-direction:column;gap:16px}
   .vban{position:relative;overflow:hidden;border-radius:22px;padding:24px 30px;display:flex;gap:56px;flex-wrap:wrap;color:var(--ink);background:var(--card);border:1px solid var(--cardline);box-shadow:var(--cardshadow);backdrop-filter:blur(8px)}
   .vban b{color:var(--good);filter:var(--glow)}
@@ -156,6 +160,11 @@ main{position:relative;max-width:1400px;margin:0 auto;padding:34px max(3vw,16px)
 
   <section class="camps" id="camps" aria-label="Campaigns"></section>
 
+  <section class="card qlinks" aria-label="Quick links">
+    <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px"><b style="font-size:20px">Quick links</b><span class="sm">Notion, scripts and anything else per campaign</span></div>
+    <div class="qgrid" id="qgrid"></div>
+  </section>
+
   <section class="viral" aria-label="What went viral">
     <div class="vban"><div><span class="vk">Good news · last 7 days</span><b class="num" id="vCount">–</b><span id="vCountL">videos over 10,000 views</span></div>
       <div><span class="vk">Their views</span><b class="num vsm" id="vViews">–</b><span>resets every 7 days</span></div></div>
@@ -203,6 +212,10 @@ function draw(D) {
       <div class="bar"><i style="width:${pct}%;${togo && !c.done ? "background:var(--bad)" : ""}"></i></div>
       <span class="sm">${togo ? "Tap to drop videos and schedule" : "All posts for today are scheduled"}</span></a>`;
   }).join("");
+  window.__links = D.links || [];
+  $("#qgrid").innerHTML = (D.links || []).map(c => `<div class="qcamp"><b>${esc(c.name)}</b><div class="qbtns">
+      ${c.links.map((l, i) => `<span class="qlink"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>${l.auto ? "" : `<button type="button" class="qx" data-qdel="${esc(c.id)}|${i - c.links.filter(x => x.auto).length}" aria-label="Remove ${esc(l.label)}">×</button>`}</span>`).join("") || `<span class="sm">No links yet</span>`}
+      <button type="button" class="qadd" data-qadd="${esc(c.id)}">+ Add link</button></div></div>`).join("");
   const fl = $("#fbline"); fl.hidden = !D.feedback; fl.textContent = `💬 ${D.feedback} ${D.feedback === 1 ? "idea or bug" : "ideas or bugs"} from your editors →`;
   const V = D.viral || {cards: [], accounts: []};
   const CCOL = ["#22c55e", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#ef4444"], ccol = {};
@@ -235,6 +248,23 @@ setInterval(greet, 30000);
 addEventListener("focus", load);
 }
 </script>
-<script src="/nav.js"></script>
+<script src="/nav.js">
+document.addEventListener("click", async e => {
+  const add = e.target.closest && e.target.closest("[data-qadd]"), del = e.target.closest && e.target.closest("[data-qdel]");
+  if (!add && !del) return;
+  const own = {}; (window.__links || []).forEach(c => own[c.id] = c.links.filter(l => !l.auto).map(({label, url}) => ({label, url})));
+  if (add) {
+    const cid = add.dataset.qadd;
+    const url = (prompt("Paste the link (starts with https://)") || "").trim(); if (!url) return;
+    if (!url.startsWith("https://")) { alert("That link has to start with https://"); return; }
+    const label = (prompt("What should the button say? For example: Brief, Brand kit, Script") || "Link").trim();
+    own[cid] = [...(own[cid] || []), {label, url}];
+  } else {
+    const [cid, i] = del.dataset.qdel.split("|"); own[cid] = (own[cid] || []).filter((_, n) => n !== +i);
+  }
+  await fetch("/api/settings", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({c: "airlearn", links: own})});
+  location.reload();
+});
+</script>
 </body>
 </html>

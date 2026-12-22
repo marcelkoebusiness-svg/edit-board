@@ -227,7 +227,7 @@ def _eb_pipeline():
         req = urllib.request.Request(EDITBOARD + "/api/poster/pipeline", headers={"Authorization": "Bearer " + tok})
         with urllib.request.urlopen(req, timeout=8) as r:
             j = json.load(r)
-            _PIPE.update(at=time.time(), campaigns=j.get("campaigns", {}), feedback=j.get("feedback", 0), error="")
+            _PIPE.update(at=time.time(), campaigns=j.get("campaigns", {}), feedback=j.get("feedback", 0), notion=j.get("notion", {}), error="")
     except Exception as e:  # noqa
         _PIPE.update(at=time.time(), error=str(e)[:200])
     return _PIPE
@@ -291,6 +291,25 @@ def ready_add(cid, inbox, names):
     return added
 
 
+def quick_links(camps):
+    """Per campaign: its Notion page (from the Edit board), the scripts doc (Airlearn) and links Marcel added himself."""
+    notion = _eb_pipeline().get("notion") or {}
+    s = engine.load_settings()
+    mine = s.get("links") or {}
+    out = []
+    for c in camps:
+        nm = c["name"]
+        keys = {nm.lower().split(" ")[0]} | ({"openart", "krea"} if c["id"] == "krea" else set())
+        n = next((u for k, u in notion.items() if u and (k.lower().split(" ")[0] in keys or k.lower() == nm.lower())), "")
+        auto = []
+        if n:
+            auto.append({"label": "Notion", "url": n, "auto": True})
+        if c["id"] == "airlearn" and str(s.get("scripts_url", "")).startswith("https://"):
+            auto.append({"label": "Scripts (Google Doc)", "url": s["scripts_url"], "auto": True})
+        out.append({"id": c["id"], "name": nm, "links": auto + [l for l in mine.get(c["id"], []) if str(l.get("url", "")).startswith("https://")]})
+    return out
+
+
 def home_data():
     """Summary for the home page: today per campaign, next post, views this week vs last week."""
     D = calendar_data()
@@ -337,7 +356,7 @@ def home_data():
             "next": {"time": nxt[0].strftime("%H:%M"), "day": nxt[0].date().isoformat(), "campaign": names.get(nxt[1], "")} if nxt else None,
             "views": v_now if have_views else None, "views_prev": v_prev if have_views else None,
             "views_loading": D.get("views_loading"), "zernio": bool(conn.get("ok")), "viral": viral,
-            "feedback": int(_eb_pipeline().get("feedback", 0) or 0)}
+            "feedback": int(_eb_pipeline().get("feedback", 0) or 0), "links": quick_links(D["campaigns"])}
 
 
 def posted_dir(cid, sub):

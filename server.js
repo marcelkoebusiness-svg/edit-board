@@ -274,7 +274,11 @@ app.get("/api/poster/pipeline", posterAuth, async (req, res) => {
     out[name][stage]++;
   }
   const fb = (await p.query("SELECT data FROM docs WHERE coll = 'feedback' AND deleted = FALSE")).rows.filter(r => !JSON.parse(r.data).done).length;
-  res.json({ campaigns: out, feedback: fb });
+  const notion = {};
+  for (const r of (await p.query("SELECT data FROM docs WHERE coll = 'campaigns' AND deleted = FALSE")).rows) {
+    const c = JSON.parse(r.data); if (c.name) notion[c.name] = /^https:\/\//.test(c.notion || "") ? c.notion : "";
+  }
+  res.json({ campaigns: out, feedback: fb, notion });
 });
 // the Poster moves posted videos to R2 (its own disk is small): we hand out a one-time upload link
 app.post("/api/poster/archive-url", posterAuth, needR2, async (req, res) => {
