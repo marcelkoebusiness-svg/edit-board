@@ -669,8 +669,16 @@ function renderPanel() {
   if (fixOpen || HI || LIB) return;
   if (fixFor !== openId) { fixFiles.forEach(f => f.gone = true); fixFiles = []; fixFor = openId; }
   const old = $("#veil .panel"), top = old ? old.scrollTop : 0;
+  // keep the video that's already playing: same player, same spot, nothing reloads
+  const ov = $("#veil .pvid"), keep = ov && { el: ov, key: ov.dataset.key, t: ov.currentTime, playing: !ov.paused && !ov.ended };
   renderPanelNow();
   const nw = $("#veil .panel"); if (nw && old) nw.scrollTop = top;
+  const nv = $("#veil .pvid");
+  if (keep && nv && nv.dataset.key === keep.key) {
+    nv.replaceWith(keep.el);
+    if (Math.abs(keep.el.currentTime - keep.t) > 0.3) keep.el.currentTime = keep.t;
+    if (keep.playing) keep.el.play().catch(() => {});
+  }
   drawFixFiles();
 }
 function renderPanelNow() {
@@ -726,7 +734,7 @@ function renderPanelNow() {
   $("#veil").innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(v.name)}">
     <div class="ph"><div><span class="hint">${esc(campName(v.campaign))}${v.batch ? " · " + esc(v.batch) : ""}${v.format ? " · " + esc(v.format) : ""}</span><h3>${esc(v.name)}</h3></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
     ${queue.length && queue.includes(v.id) ? `<div class="qbar">Video ${queueTotal - queue.length + 1} of ${queueTotal}${queue.length > 1 ? ` · <button type="button" class="linkish" data-skip>skip to the next one</button>` : ""}</div>` : ""}
-    ${["review", "coach"].includes(v.status) && safeUrl(v.link) ? `<video class="pvid" crossorigin="anonymous" src="${esc(playUrl(safeUrl(v.link)))}" controls playsinline ${queue.includes(v.id) ? "autoplay" : ""} preload="metadata"></video>` : ""}
+    ${["review", "coach"].includes(v.status) && safeUrl(v.link) ? `<video class="pvid" data-key="${esc(v.id + "|" + v.link)}" crossorigin="anonymous" src="${esc(playUrl(safeUrl(v.link)))}" controls playsinline ${queue.includes(v.id) ? "autoplay" : ""} preload="auto"></video>` : ""}
     ${v.status === "review" && R && safeUrl(v.link) ? `<div class="two"><button type="button" class="bgo" data-act="approve">Good</button><button type="button" class="bno" data-fix="${esc(v.id)}">Fix it</button></div>` : ""}
     ${v.status === "coach" && me.owner && safeUrl(v.link) ? `<div class="two"><button type="button" class="bgo" data-act="coachok">Manager: good</button><button type="button" class="bno" data-fix="${esc(v.id)}" data-coach="1">Manager: fix it</button></div>` : ""}
     <div class="tags">${v.priority ? `<span class="tag r">Do first</span>` : ""}<span class="tag ${stat[1]}">${esc(stat[0])}</span>${v.version ? `<span class="tag">Version ${v.version}</span>` : ""}${isLate(v) ? `<span class="tag r">${esc(dueText(v))}</span>` : ""}</div>
@@ -1148,7 +1156,9 @@ function previewOf(v) {
   return c ? safeUrl(c.url) : "";
 }
 // the player gets its own address, so it never waits behind a preview of the same video
-const playUrl = u => u && u.includes("/f/") ? u + (u.includes("?") ? "&" : "?") + "p=" + Date.now() : u;
+// one fresh link per file per visit, so the browser can keep what it already loaded
+const _playUrls = {};
+const playUrl = u => u && u.includes("/f/") ? (_playUrls[u] = _playUrls[u] || u + (u.includes("?") ? "&" : "?") + "p=" + Date.now()) : u;
 function frame(u, mime) {
   if (!u) return "";
   if (/^image\//.test(mime || "") || /\.(jpe?g|png|webp|gif|heic)$/i.test(u)) return `<img src="${esc(u)}" alt="" loading="lazy">`;
