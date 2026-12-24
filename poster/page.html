@@ -65,7 +65,7 @@ button { cursor: pointer; }
 .tabs button { border: 0; background: none; padding: 7px 12px; border-radius: 9px; color: var(--mid); font-weight: 500; }
 .tabs button:hover { color: var(--ink); background: var(--surface); }
 .tabs button[aria-current="true"] { color: var(--ink); background: var(--surface); }
-.tabs .add { color: var(--faint); font-weight: 400; }
+.tabs .add { color: var(--ink); font-weight: 600; border: 1px dashed var(--line); }
 .tabs .tablink { padding: 7px 12px; border-radius: 9px; color: var(--mid); font-weight: 500; text-decoration: none; margin-left: 8px;
                  border-left: 1px solid var(--line); border-radius: 0 9px 9px 0; }
 .tabs .tablink:hover { color: var(--ink); background: var(--surface); }
@@ -528,7 +528,7 @@ function cardHTML(p, showTime) {
 function render() {
   document.title = `${S.brand} Poster`;
   $("#tabs").innerHTML = S.campaigns.map(c => `<button type="button" data-tab="${esc(c.id)}" aria-current="${c.id === S.campaign}">${esc(c.name)}</button>`).join("")
-    + `<button type="button" class="add" data-act="new" title="Add a campaign">+ New</button>`;
+    + `<button type="button" class="add" data-act="new" title="Add a campaign">+ New campaign</button>`;
   $("#date").value = S.date; $("#time").value = S.time;
   $("#tzLabel").textContent = `${S.timezone.split("/").pop().replace(/_/g, " ")} time`;
   $("#ppdWrap").hidden = !isCap();
