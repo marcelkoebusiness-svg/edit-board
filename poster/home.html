@@ -115,6 +115,11 @@ main{position:relative;max-width:1400px;margin:0 auto;padding:34px max(3vw,16px)
   .abar{height:8px;border-radius:999px;background:color-mix(in srgb,var(--mid) 18%,transparent);overflow:hidden}.abar i{display:block;height:100%;background:var(--good);border-radius:999px}
   .fbline[hidden]{display:none}.fbline{display:block;font-weight:700;color:var(--warn);text-decoration:none;margin-top:8px}
   .camps{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+  .newcamp{border:2px dashed var(--cardline);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;justify-content:center;min-height:150px}.newcamp b{font-size:20px}.newcamp:hover{border-color:var(--good)}
+  .ncd{border:1px solid var(--cardline);border-radius:20px;padding:0;background:var(--card);color:var(--ink);width:min(440px,94vw)}.ncd::backdrop{background:rgba(0,0,0,.45)}
+  .ncd form{display:grid;gap:14px;padding:24px}.ncd h3{margin:0;font-size:22px}.ncd label{display:grid;gap:6px;font-size:14px}
+  .ncd input[type=text]{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--cardline);background:transparent;color:var(--ink)}
+  .ncd .foot{display:flex;justify-content:flex-end;gap:8px}.ncd .foot button{font:inherit;font-weight:600;padding:9px 16px;border-radius:999px;border:1px solid var(--cardline);background:transparent;color:var(--ink);cursor:pointer}.ncd .foot .go{background:var(--good);border-color:var(--good);color:#06120c}
   .camp{border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:10px;animation-delay:.14s}
   .camp:hover{transform:translateY(-2px);transition:transform .2s}
   .camp .top{display:flex;justify-content:space-between;gap:8px}
@@ -211,7 +216,7 @@ function draw(D) {
       <div class="n">${c.done}<span> / ${c.target}</span></div>
       <div class="bar"><i style="width:${pct}%;${togo && !c.done ? "background:var(--bad)" : ""}"></i></div>
       <span class="sm">${togo ? "Tap to drop videos and schedule" : "All posts for today are scheduled"}</span></a>`;
-  }).join("");
+  }).join("") + `<button type="button" class="card camp newcamp" id="newCampBtn"><b>＋ New campaign</b><span class="sm">Adds it here, on Posting and on the Edit board</span></button>`;
   window.__links = D.links || [];
   $("#qgrid").innerHTML = (D.links || []).map(c => `<div class="qcamp"><b>${esc(c.name)}</b><div class="qbtns">
       ${c.links.map((l, i) => `<span class="qlink"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>${l.auto ? "" : `<button type="button" class="qx" data-qdel="${esc(c.id)}|${i - c.links.filter(x => x.auto).length}" aria-label="Remove ${esc(l.label)}">×</button>`}</span>`).join("") || `<span class="sm">No links yet</span>`}
@@ -264,6 +269,27 @@ document.addEventListener("click", async e => {
   }
   await fetch("/api/settings", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({c: "airlearn", links: own})});
   location.reload();
+});
+</script>
+<dialog class="ncd" id="ncd"><form id="ncForm" onsubmit="return false">
+  <h3>New campaign</h3>
+  <label>Name<input type="text" name="name" required autocomplete="off" placeholder="e.g. Moonshot"></label>
+  <label>Zernio account group<input type="text" name="group" autocomplete="off" placeholder="Same as the name if empty"></label>
+  <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="split" style="width:18px;height:18px"> Two versions per video: with captions to Instagram, clean to TikTok</label>
+  <div class="foot"><button type="button" id="ncCancel">Cancel</button><button type="submit" class="go" id="ncSave">Add campaign</button></div>
+</form></dialog>
+<script>
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#newCampBtn")) { document.getElementById("ncForm").reset(); document.getElementById("ncd").showModal(); } });
+document.getElementById("ncCancel").onclick = () => document.getElementById("ncd").close();
+document.getElementById("ncForm").addEventListener("submit", async () => {
+  const f = document.getElementById("ncForm"), name = f.elements.name.value.trim(); if (!name) return;
+  const btn = document.getElementById("ncSave"); btn.disabled = true; btn.textContent = "Adding…";
+  try {
+    const r = await (await fetch("/api/new-campaign", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({name, zernio_groups: f.elements.group.value.trim() || name, split_platforms: f.elements.split.checked})})).json();
+    if (r.error) throw new Error(r.error);
+    location.href = "/post#" + encodeURIComponent(r.id);
+  } catch (err) { alert(err.message || "Couldn't add it. Try again."); btn.disabled = false; btn.textContent = "Add campaign"; }
 });
 </script>
 </body>

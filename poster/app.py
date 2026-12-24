@@ -854,7 +854,16 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": True})
             elif u.path == "/api/new-campaign":
                 new_id = campaigns.save("__new__", body)
-                self._json({"ok": True, "id": new_id})
+                eb = False
+                try:      # same campaign on the Edit board, so tickets can use it
+                    import urllib.request
+                    if _eb_token():
+                        req = urllib.request.Request(EDITBOARD + "/api/poster/campaign", data=json.dumps({"name": (campaigns.get(new_id) or {}).get("name") or body.get("name", "")}).encode(),
+                                                     method="POST", headers={"Authorization": "Bearer " + _eb_token(), "Content-Type": "application/json"})
+                        urllib.request.urlopen(req, timeout=15).read(); eb = True
+                except Exception:  # noqa
+                    pass
+                self._json({"ok": True, "id": new_id, "editboard": eb})
             elif u.path == "/api/open-folder":
                 if engine.ONLINE:
                     raise ValueError("The Poster is online now: drag your videos onto the page instead of opening a folder.")

@@ -298,6 +298,21 @@ app.post("/api/poster/runway", posterAuth, async (req, res) => {
   else await p.query("INSERT INTO docs (coll, id, data, rev, deleted) VALUES ('meta', 'runway', $1, $2, FALSE)", [json, rev]);
   res.json({ ok: true });
 });
+// a campaign added on the Poster shows up here too (skipped if one with that name exists)
+app.post("/api/poster/campaign", posterAuth, async (req, res) => {
+  const name = String((req.body && req.body.name) || "").trim().slice(0, 80);
+  if (!name) return res.status(400).json({ error: "name" });
+  const p = await db();
+  const rows = (await p.query("SELECT id, data FROM docs WHERE coll = 'campaigns' AND deleted = FALSE")).rows;
+  const all = rows.map(r => ({ id: r.id, ...JSON.parse(r.data) }));
+  const hit = all.find(c => String(c.name || "").toLowerCase() === name.toLowerCase());
+  if (hit) return res.json({ ok: true, id: hit.id, existed: true });
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "campaign";
+  let id = base, n = 2; while (all.some(c => c.id === id)) id = base + "-" + n++;
+  const json = JSON.stringify({ name, notion: "", notes: "", checklist: "", order: all.length + 1 });
+  await p.query("INSERT INTO docs (coll, id, data, rev, deleted) VALUES ('campaigns', $1, $2, $3, FALSE)", [id, json, nextRev()]);
+  res.json({ ok: true, id });
+});
 app.post("/api/poster/taken", posterAuth, async (req, res) => {
   const p = await db();
   for (const id of (req.body && req.body.ids) || []) {

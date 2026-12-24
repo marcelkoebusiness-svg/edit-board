@@ -226,7 +226,6 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
     <div class="sw" id="sw" role="group" aria-label="Test as" hidden><button type="button" data-role="me" aria-pressed="true">Me</button><button type="button" data-role="editor" aria-pressed="false">Editor</button></div>
     <button type="button" class="prbtn" id="libBtn">📚 Demos</button>
     <button type="button" class="prbtn" id="prBtn" hidden>⚑ Priorities</button>
-    <button type="button" class="prbtn" id="campBtn" hidden>＋ New campaign</button>
     <button type="button" class="fbbtn" id="fbBtn" hidden>💬 Idea or bug?</button>
     <button type="button" class="newt" id="addBtn" hidden>+ New editing ticket</button>
   </div>
@@ -489,7 +488,7 @@ async function shareLink(l) {
 }
 function render() {
   const R = reviewer();
-  $("#sw").hidden = !me.owner; $("#prBtn").hidden = !me.owner; $("#campBtn").hidden = !me.owner; $("#fbBtn").hidden = me.owner;
+  $("#sw").hidden = !me.owner; $("#prBtn").hidden = !me.owner; $("#fbBtn").hidden = me.owner;
   $("#posterLinks").hidden = !me.owner;
   $("#pbar b").textContent = me.owner ? "Poster" : "Edit board";
   if (!me.owner) $("#pbar .brand").removeAttribute("href");
@@ -1110,18 +1109,6 @@ async function doAdd(mode) {
     }
     toast(D ? "Demo added" : `${names.length} ${names.length === 1 ? "video" : "videos"} added`); closePanel();
   } catch (e) { toast(e.code === "quota_exceeded" ? "The board is full. Clear old batches." : "Couldn't add them. Try again."); }
-}
-// "+ New campaign": name it, then the campaign's settings open so the Notion link can go in
-async function newCampaign() {
-  const name = (prompt("Name of the new campaign") || "").trim(); if (!name) return;
-  if (camps.some(c => c.name.toLowerCase() === name.toLowerCase())) { toast(`${name} already exists`); return; }
-  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "campaign";
-  let cid = base, n = 2; while (camps.some(c => c.id === cid)) cid = base + "-" + n++;
-  try {
-    await db.doc("campaigns/" + cid).set({name, notion: "", notes: "", checklist: "", order: camps.length + 1});
-    toast(`${name} added. Paste its Notion link here.`);
-    setTimeout(() => openCamp(cid), 400);
-  } catch (e) { toast("Couldn't add it. Try again."); }
 }
 function openCamp(id) {
   const c = camps.find(x => x.id === id); if (!c) return;
@@ -1761,7 +1748,6 @@ document.addEventListener("click", async e => {
   if (t.id === "addBtn") openTicket();
   if (t.id === "prBtn") openPriorities();
   if (t.id === "libBtn") { openLibrary(); return; }
-  if (t.id === "campBtn") { newCampaign(); return; }
   if (t.dataset.libcamp !== undefined && LIB) { LIB.cid = t.dataset.libcamp; drawLibrary(); return; }
   if (t.dataset.libadd !== undefined && LIB) { LIB.adding = !LIB.adding; if (!LIB.adding) { libFile = null; libAssets.forEach(f => f.gone = true); libAssets = []; } drawLibrary(); return; }
   if (t.dataset.libsave !== undefined && LIB) { await libSave(t); return; }
