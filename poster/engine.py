@@ -1360,6 +1360,9 @@ def schedule_item(key, item, targets, settings, date_str, inbox=None):
         p = dict(t)
         if t["platform"] == "youtube":
             p["platformSpecificData"] = {"title": youtube_title(item["caption"], settings["youtube_title_max"])}
+        elif t["platform"] == "instagram" and str(settings.get("pin_comment") or "").strip():
+            # Instagram can't pin from outside the app: the comment goes out as the first comment instead
+            p["platformSpecificData"] = {"firstComment": str(settings["pin_comment"]).strip()}
         platforms.append(p)
     body = {
         "content": item["caption"],

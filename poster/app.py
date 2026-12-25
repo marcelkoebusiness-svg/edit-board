@@ -1104,8 +1104,9 @@ def pin_round():
         done = {}
     now = engine.dt.datetime.now(engine.dt.timezone.utc)
     changed = False
-    for e in engine.load_log():
-        pid, cid = e.get("post_id"), e.get("campaign") or "airlearn"
+    rows = [(p.strip(), e) for e in engine.load_log() for p in str(e.get("post_id") or "").split(",")]
+    for pid, e in rows:      # a two-version video has two Zernio posts ("id1,id2")
+        cid = e.get("campaign") or "airlearn"
         if not pid or pid == "?":
             continue
         text = _pin_text(cid)
