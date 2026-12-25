@@ -394,10 +394,10 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
       <input type="password" name="zernio_key" autocomplete="off" placeholder="Paste a new key to replace the current one">
     </label>
     <p class="hint" id="keyHint"></p>
-    <label>Pinned comment on TikTok
+    <label>Comment under every post
       <textarea name="pin_comment" rows="2" maxlength="500" placeholder="e.g. Try it free, link in bio 👆"></textarea>
     </label>
-    <p class="hint" id="pinHint">The Poster adds this comment under every new TikTok post and pins it to the top, within 15 minutes after it goes live. Leave it empty to turn it off.</p>
+    <p class="hint" id="pinHint">TikTok: added and pinned to the top within 15 minutes after the post goes live. Instagram: posted as the first comment the moment the post goes live (Instagram does not allow pinning from outside the app). Leave it empty to turn it off.</p>
     <label class="capsonly">Captions
       <textarea name="captions" rows="10" placeholder="First caption #hashtag&#10;&#10;Second caption #hashtag&#10;&#10;Third caption…"></textarea>
     </label>
@@ -1054,7 +1054,7 @@ async function openSettings() {
   f.zernio_key.value = "";
   f.pin_comment.value = s.pin_comment || "";
   const ps = s.pin_status || {};
-  $("#pinHint").textContent = "The Poster adds this comment under every new TikTok post and pins it to the top, within 15 minutes after it goes live. Leave it empty to turn it off."
+  $("#pinHint").textContent = "TikTok: added and pinned to the top within 15 minutes after the post goes live. Instagram: posted as the first comment the moment the post goes live (Instagram does not allow pinning from outside the app). Leave it empty to turn it off."
     + (ps.pinned ? ` Pinned so far: ${ps.pinned}.` : "") + (ps.error ? ` Last problem: ${ps.error}` : "");
   $("#keyHint").textContent = s.key_hint ? `Current key: ${s.key_hint}. The key is shared by all campaigns.` : "No key yet. Find it in Zernio under Settings, API keys.";
   if (s.kind === "captions") {
