@@ -781,7 +781,18 @@ function renderPanelNow() {
   </div>`;
   $("#veil").hidden = false;
 }
+// something typed or uploaded that would be lost if the screen closed (new ticket, hand-in, add videos)
+function unsaved() {
+  if (T && (T.clips.length || T.folders.length || T.refs.length > 1 || T.refs.some(r => !refEmpty(r) || r.hookText || r.extra || r.spell))) return true;
+  if (HI && Object.keys(HI.files || {}).length) return true;
+  return !$("#veil").hidden && (demoFiles.length > 0 || Object.keys(addFile).length > 0);
+}
+function askClose() {
+  if (!unsaved()) return true;
+  return confirm("Close this screen?\n\nWhat you filled in here will be lost.");
+}
 function closePanel(stop) {
+  addFile = {}; demoFiles = [];
   prOpen = false; HI = null; LIB = null;
   if (queue.length) { queue = queue.filter(id => id !== openId); if (!stop && queue.length) { openId = queue[0]; fixOpen = false; T = null; renderPanel(); return; } queue = []; }
   openId = null; fixOpen = false; T = null; $("#veil").hidden = true; $("#veil").innerHTML = ""; render(); }
@@ -1729,10 +1740,14 @@ document.addEventListener("click", async e => {
   if (dg && me.owner) { const ids = dg.dataset.delgrp.split(","); if (confirm(`Delete these ${ids.length} videos from the board?\n\nThis can't be undone.`)) { try { for (const id of ids) await db.doc("videos/" + id).delete(); toast("Batch deleted"); } catch { toast("Couldn't delete them. Try again."); } } return; }
   const dv = e.target.closest?.("[data-delv]");
   if (dv && me.owner) { const v = vids.find(x => x.id === dv.dataset.delv); if (v && confirm(`Delete “${v.name}” from the board?\n\nThis can't be undone.`)) { try { await db.doc("videos/" + v.id).delete(); toast("Deleted"); } catch { toast("Couldn't delete it. Try again."); } } return; }
-  if (e.target.id === "veil") { closePanel(true); return; }
+  if (e.target.id === "veil") {
+    // a click next to the screen never throws away a ticket you're filling in
+    if (unsaved()) { toast("Still open. Use × to close it."); return; }
+    closePanel(true); return;
+  }
   const t = e.target.closest("button, [data-close]");
   if (!t) return;
-  if (t.dataset.close !== undefined) closePanel(true);
+  if (t.dataset.close !== undefined) { if (askClose()) closePanel(true); }
   if (t.dataset.camp) { pick = t.dataset.camp; render(); }
   if (t.dataset.open) { openId = t.dataset.open; renderPanel(); }
   if (t.dataset.more) { expanded[t.dataset.more] = true; render(); }
@@ -1862,7 +1877,7 @@ document.addEventListener("input", e => { if (T && e.target.matches(".tpanel inp
 function drawTicketFoot() { const needs = tNeeds(), n = tCount(); const f = $(".tfoot"); if (!f) return;
   f.querySelector("span").className = needs.length ? "tneed" : "hint"; f.querySelector("span").textContent = needs.length ? "Still needs: " + needs.join(", ") : "Ready";
   const b = f.querySelector("button"); b.disabled = !!needs.length; b.textContent = `Create ticket · ${n} ${n === 1 ? "video" : "videos"}`; }
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#veil").hidden) closePanel(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#veil").hidden && askClose()) closePanel(); });
 setInterval(() => { if (!document.querySelector(".panel :focus, .panel input:checked")) render(); }, 60000);
 
 // ---------- data ----------
