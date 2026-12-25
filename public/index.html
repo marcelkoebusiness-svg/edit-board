@@ -738,6 +738,7 @@ function renderPanelNow() {
     ${v.status === "review" && R && safeUrl(v.link) ? `<div class="two"><button type="button" class="bgo" data-act="approve">Good</button><button type="button" class="bno" data-fix="${esc(v.id)}">Fix it</button></div>` : ""}
     ${v.status === "coach" && me.owner && safeUrl(v.link) ? `<div class="two"><button type="button" class="bgo" data-act="coachok">Manager: good</button><button type="button" class="bno" data-fix="${esc(v.id)}" data-coach="1">Manager: fix it</button></div>` : ""}
     <div class="tags">${v.priority ? `<span class="tag r">Do first</span>` : ""}<span class="tag ${stat[1]}">${esc(stat[0])}</span>${v.version ? `<span class="tag">Version ${v.version}</span>` : ""}${isLate(v) ? `<span class="tag r">${esc(dueText(v))}</span>` : ""}</div>
+    ${me.owner && !viewAsEditor ? `<button type="button" class="bopen sm" data-edit="${esc(v.id)}" style="align-self:flex-start">✏️ Change the details</button>` : ""}
     ${raw ? `<a class="file" href="${esc(raw)}" target="_blank" rel="noopener"><span>Raw files</span><span>↗</span></a>` : (v.kind === "demo" ? "" : `<span class="hint">No raw folder link on this video.</span>`)}
     ${(() => { const b = v.ticketId ? brief(v) : null; if (!b) return "";
       const rv = b.ref.asset ? `<video class="tvid" crossorigin="anonymous" src="/_blob/${esc(b.ref.asset)}" controls playsinline preload="metadata"></video>` : safeUrl(b.ref.link) ? `<a class="linkbtn" href="${esc(safeUrl(b.ref.link))}" target="_blank" rel="noopener"><span>Watch the reference</span><span>↗</span></a>` : "";
@@ -795,7 +796,7 @@ function closePanel(stop) {
   addFile = {}; demoFiles = [];
   prOpen = false; HI = null; LIB = null;
   if (queue.length) { queue = queue.filter(id => id !== openId); if (!stop && queue.length) { openId = queue[0]; fixOpen = false; T = null; renderPanel(); return; } queue = []; }
-  openId = null; fixOpen = false; T = null; $("#veil").hidden = true; $("#veil").innerHTML = ""; render(); }
+  EDIT = null; openId = null; fixOpen = false; T = null; $("#veil").hidden = true; $("#veil").innerHTML = ""; render(); }
 
 async function save(v, patch, entry) {
   const history = [...(v.history || [])];
@@ -1697,6 +1698,72 @@ function addFixFiles(list) {
   }
   drawFixFiles();
 }
+// ---------- change a video's / demo's details after the ticket was made ----------
+let EDIT = null;
+function openEdit(id) {
+  const v = vids.find(x => x.id === id); if (!v) return;
+  const t = v.ticketId ? tickets[v.ticketId] : null, r = t ? (t.refs[v.refIndex] || t.refs[0]) : null;
+  EDIT = {id, tid: t ? v.ticketId : "", ri: t ? (t.refs[v.refIndex] ? v.refIndex : 0) : 0, assets: (v.assets || []).slice()};
+  demoFiles = []; openId = id; fixOpen = true;
+  const due = v.due ? new Date(v.due) : null, dueVal = due && !isNaN(due) ? new Date(due.getTime() - due.getTimezoneOffset() * 6e4).toISOString().slice(0, 10) : "";
+  const same = t ? live().filter(x => x.ticketId === v.ticketId && (x.refIndex || 0) === (v.refIndex || 0)).length : 0;
+  $("#veil").className = "veil mid";
+  $("#veil").innerHTML = `<div class="panel center" role="dialog" aria-modal="true" aria-label="Change the details">
+    <div class="ph"><h3>Change the details</h3><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <label class="f">Name<input id="edName" class="bigin" value="${esc(v.name)}"></label>
+    <label class="f">Due date<input id="edDue" type="date" value="${esc(dueVal)}"></label>
+    ${v.kind === "demo" ? `
+      <label class="f">What the editor should do<textarea id="edBrief" class="bigin" rows="5">${esc(v.brief || "")}</textarea></label>
+      <label class="f">Reference link (make it look like this)<input id="edRef" class="bigin" type="url" value="${esc(v.ref || "")}" placeholder="https://…"></label>
+      <label class="f">Material from the brand (link)<input id="edInfo" class="bigin" type="url" value="${esc(v.info || "")}" placeholder="https://…"></label>
+      <div class="f"><b>Your files for this demo</b>
+        <div class="fixfiles" id="edAssets"></div>
+        <label class="drop" data-drop="demoassets"><input type="file" multiple hidden id="aAssets"><b>Add more files</b><span>drop them here or click · <button type="button" class="linkish" data-dafolder>choose a folder</button></span><input type="file" webkitdirectory multiple hidden id="aAssetsDir"></label>
+        <div class="fixfiles" id="aAssetList"></div></div>`
+    : r ? `
+      ${r.a && r.a.hook === "My own words" ? `<label class="f">Text hook<input id="edHook" class="bigin" value="${esc(r.hookText || "")}"></label>` : ""}
+      <label class="f">Spell exactly<input id="edSpell" class="bigin" value="${esc(r.spell || "")}"></label>
+      <label class="f">Extra notes for the editor<textarea id="edExtra" class="bigin" rows="4">${esc(r.extra || "")}</textarea></label>
+      ${!r.asset ? `<label class="f">Reference link<input id="edLink" class="bigin" type="url" value="${esc(r.link || "")}" placeholder="https://…"></label>` : ""}
+      ${same > 1 ? `<span class="hint">Hook, notes and reference change for all ${same} videos made from this reference.</span>` : ""}`
+    : `<label class="f">Notes for the editor<textarea id="edBrief" class="bigin" rows="4">${esc(v.brief || "")}</textarea></label>`}
+    <button type="button" class="bgo" data-act="saveedit">Save changes</button></div>`;
+  drawEditAssets();
+  $("#veil").hidden = false;
+}
+function drawEditAssets() {
+  const el = $("#edAssets"); if (!el || !EDIT) return;
+  el.innerHTML = EDIT.assets.map((c, i) => `<div class="ffrow"><span class="ffn">${esc(c.name)}</span><button type="button" class="tcx" data-edadel="${i}" aria-label="Remove ${esc(c.name)}">×</button></div>`).join("") || `<span class="hint">No files yet.</span>`;
+}
+async function saveEdit() {
+  const v = vids.find(x => x.id === EDIT.id); if (!v) return;
+  if (demoFiles.some(f => !f.url && !f.err)) { toast("Wait until your files have uploaded"); return; }
+  const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : null; };
+  const patch = {}, changed = [];
+  const name = val("edName"); if (name && name !== v.name) { patch.name = name; changed.push("name"); }
+  const d = val("edDue");
+  if (d !== null) { const iso = d ? new Date(d + "T18:00:00").toISOString() : ""; if ((v.due || "").slice(0, 10) !== (iso || "").slice(0, 10)) { patch.due = iso; changed.push("due date"); } }
+  for (const [id, k, label] of [["edBrief", "brief", "instructions"], ["edRef", "ref", "reference"], ["edInfo", "info", "brand material"]]) {
+    const x = val(id); if (x !== null && x !== (v[k] || "")) { if ((k === "ref" || k === "info") && x && !safeUrl(x)) { toast("Links have to start with https://"); return; } patch[k] = x; changed.push(label); }
+  }
+  if (v.kind === "demo") {
+    const added = demoFiles.filter(f => f.url).map(f => ({name: f.name, url: f.url, size: f.size, mime: f.mime}));
+    const assets = EDIT.assets.concat(added);
+    if (JSON.stringify(assets) !== JSON.stringify(v.assets || [])) { patch.assets = assets; changed.push("files"); }
+  }
+  try {
+    if (EDIT.tid && tickets[EDIT.tid]) {
+      const t = tickets[EDIT.tid], refs = JSON.parse(JSON.stringify(t.refs)), r = refs[EDIT.ri]; let tch = false;
+      for (const [id, k, label] of [["edHook", "hookText", "text hook"], ["edSpell", "spell", "spelling"], ["edExtra", "extra", "notes"], ["edLink", "link", "reference"]]) {
+        const x = val(id); if (x !== null && x !== (r[k] || "")) { if (k === "link" && x && !safeUrl(x)) { toast("Links have to start with https://"); return; } r[k] = x; tch = true; changed.push(label); }
+      }
+      if (tch) await db.doc("tickets/" + EDIT.tid).update({refs});
+    }
+    if (!changed.length) { toast("Nothing changed"); return; }
+    await save(v, patch, {kind: "note", title: "Marcel changed the " + changed.join(", ")});
+    toast("Saved. The editor sees the new details."); demoFiles = []; EDIT = null; fixOpen = false; renderPanel();
+  } catch (e) { toast("Couldn't save. Try again."); }
+}
 function openFix(id, coach) {
   const v = vids.find(x => x.id === id); if (!v) return;
   fixFiles = []; fixFor = id;
@@ -1759,6 +1826,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.act === "add") doAdd(t.dataset.mode);
   else if (t.dataset.act === "savecamp") saveCamp(t.dataset.id);
   else if (t.dataset.act === "delcamp") delCamp(t.dataset.id);
+  else if (t.dataset.act === "saveedit") { if (EDIT) await saveEdit(); }
   else if (t.dataset.act) act(t.dataset.act).catch(() => {});
   if (t.id === "addBtn") openTicket();
   if (t.id === "prBtn") openPriorities();
@@ -1808,6 +1876,8 @@ document.addEventListener("click", async e => {
     openId = null; render();
   }
   if (t.dataset.fix) openFix(t.dataset.fix, !!t.dataset.coach);
+  if (t.dataset.edit) { openEdit(t.dataset.edit); return; }
+  if (t.dataset.edadel !== undefined && EDIT) { EDIT.assets.splice(+t.dataset.edadel, 1); drawEditAssets(); return; }
   if (t.dataset.grp) { openGroups.has(t.dataset.grp) ? openGroups.delete(t.dataset.grp) : openGroups.add(t.dataset.grp); render(); }
   if (t.dataset.skip !== undefined) { const cur = openId; queue = queue.filter(id => id !== cur).concat(cur); queueTotal = queueTotal; openId = queue[0]; renderPanel(); }
   const grpOf = (k, st) => live().filter(v => gkey(v) === k && v.status === st);
