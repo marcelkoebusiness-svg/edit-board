@@ -3,6 +3,7 @@ Airlearn Poster - local review page.
 Runs a small web server on this Mac only (127.0.0.1) and opens the page in the browser.
 """
 import json
+import uuid
 import re
 import shutil
 import mimetypes
@@ -667,6 +668,7 @@ class Handler(BaseHTTPRequestHandler):
                 k = engine.load_key()
                 s["key_hint"] = f"{k[:6]}…{k[-4:]}" if k else ""
                 s["kind"] = "scripts" if is_airlearn(cid) else "captions"
+                s["pin_status"] = pin_status(cid or "airlearn")
                 self._json(s)
             elif u.path.startswith("/thumb/"):
                 p = engine.thumbnail(unquote(u.path[7:]), posted_dir(cid, q.get("p")) or inbox)
@@ -1077,6 +1079,116 @@ def runway_now():
     return out
 
 
+PIN_FILE = os.path.join(engine.ROOT, "app", "pinned.json")
+
+
+def _pin_text(cid):
+    if cid in (None, "", "airlearn"):
+        return str(engine.load_settings().get("pin_comment") or "").strip()
+    return str((campaigns.get(cid) or {}).get("pin_comment") or "").strip()
+
+
+def _acc_id(a):
+    return str(a.get("_id") or a.get("id") or "") if isinstance(a, dict) else str(a or "")
+
+
+def pin_round():
+    """For every TikTok post that went out in the last 2 days: add the campaign's comment and pin it (once)."""
+    key = engine.load_key()
+    if not key:
+        return
+    try:
+        with open(PIN_FILE, encoding="utf-8") as f:
+            done = json.load(f)
+    except (OSError, ValueError):
+        done = {}
+    now = engine.dt.datetime.now(engine.dt.timezone.utc)
+    changed = False
+    for e in engine.load_log():
+        pid, cid = e.get("post_id"), e.get("campaign") or "airlearn"
+        if not pid or pid == "?":
+            continue
+        text = _pin_text(cid)
+        if not text:
+            continue
+        try:
+            w = engine.dt.datetime.fromisoformat(str(e.get("when", "")).replace("Z", "+00:00"))
+            if w.tzinfo is None:
+                w = w.replace(tzinfo=engine.dt.timezone.utc)
+        except ValueError:
+            continue
+        if not (now - engine.dt.timedelta(days=2) < w < now - engine.dt.timedelta(minutes=5)) or (done.get(pid) or {}).get("all"):
+            continue
+        try:
+            post = engine._call("GET", f"/posts/{pid}", key, tries=1)
+            post = post.get("post", post)
+        except Exception:  # noqa
+            continue
+        for pl in post.get("platforms") or []:
+            if pl.get("platform") != "tiktok":
+                continue
+            acc = _acc_id(pl.get("accountId"))
+            k = f"{pid}|{acc}"
+            d = done.get(k) or {}
+            if d.get("ok") or d.get("tries", 0) >= 3 or not acc:
+                continue
+            if str(pl.get("status") or post.get("status") or "").lower() not in ("published", "posted", "live"):
+                continue
+            d.update(tries=d.get("tries", 0) + 1, at=now.isoformat(), campaign=cid)
+            try:
+                cmt = d.get("comment")
+                if not cmt:
+                    idem = str(uuid.uuid5(uuid.NAMESPACE_URL, f"poster-pin/{k}"))
+                    r = engine._call("POST", f"/inbox/comments/{pid}", key, {"accountId": acc, "message": text}, {"Idempotency-Key": idem}, tries=1)
+                    cmt = d["comment"] = str((r.get("data") or r).get("commentId") or "")
+                if not cmt:
+                    raise RuntimeError("Zernio didn't return the comment")
+                ok = False
+                for target in [pid] + ([str(pl["platformPostId"])] if pl.get("platformPostId") else []):
+                    try:
+                        engine._call("POST", f"/inbox/comments/{target}/{cmt}/pin", key, {"accountId": acc}, tries=1)
+                        ok = True
+                        break
+                    except Exception as err:  # noqa
+                        last = err
+                if not ok:
+                    raise last
+                d.update(ok=True, error="")
+            except Exception as err:  # noqa
+                d["error"] = str(err)[:200]
+            done[k] = d
+            changed = True
+            time.sleep(12)          # TikTok allows about one pin call per 10 seconds
+        tks = [f"{pid}|{_acc_id(pl.get('accountId'))}" for pl in post.get("platforms") or [] if pl.get("platform") == "tiktok"]
+        if all((done.get(t) or {}).get("ok") or (done.get(t) or {}).get("tries", 0) >= 3 for t in tks):
+            done[pid] = {"all": True, "campaign": "_"}      # nothing left to do for this post
+            changed = True
+    if changed:
+        with open(PIN_FILE, "w", encoding="utf-8") as f:
+            json.dump(done, f, indent=1)
+
+
+def pin_status(cid):
+    try:
+        with open(PIN_FILE, encoding="utf-8") as f:
+            done = json.load(f)
+    except (OSError, ValueError):
+        return {"pinned": 0, "error": ""}
+    mine = [d for d in done.values() if (d.get("campaign") or "airlearn") == (cid or "airlearn")]
+    errs = sorted((d for d in mine if not d.get("ok") and d.get("error")), key=lambda d: d.get("at", ""))
+    return {"pinned": sum(1 for d in mine if d.get("ok")), "error": errs[-1]["error"] if errs else ""}
+
+
+def pin_loop():
+    time.sleep(90)
+    while True:
+        try:
+            pin_round()
+        except Exception as e:  # noqa
+            print("pin round failed:", str(e)[:200], flush=True)
+        time.sleep(15 * 60)
+
+
 def runway_loop():
     """Tell the Edit board every 10 minutes which campaigns are running out, so their videos go to the top."""
     import urllib.request
@@ -1258,6 +1370,7 @@ def main():
     if engine.ONLINE:
         threading.Thread(target=cleanup_loop, daemon=True).start()
         threading.Thread(target=runway_loop, daemon=True).start()
+        threading.Thread(target=pin_loop, daemon=True).start()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     url = f"http://127.0.0.1:{PORT}/"
     campaigns.list_campaigns()

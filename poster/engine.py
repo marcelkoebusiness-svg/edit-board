@@ -1070,6 +1070,8 @@ def save_upload(name, stream, length, inbox=None, source=None):
 
 def save_settings(new):
     s = load_settings()
+    if "pin_comment" in new:                    # comment the Poster adds and pins under every TikTok post
+        s["pin_comment"] = str(new.get("pin_comment") or "").strip()[:500]
     if "views_goal" in new:
         s["views_goal"] = max(0, int(new.get("views_goal") or 0))
     if isinstance(new.get("links"), dict):      # quick links per campaign on the Home page

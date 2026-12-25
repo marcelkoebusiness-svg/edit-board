@@ -110,6 +110,8 @@ def save(cid, new):
         c["minutes_between_posts"] = max(1, int(new["minutes_between_posts"]))
     if "views_goal" in new:
         c["views_goal"] = max(0, int(new.get("views_goal") or 0))
+    if "pin_comment" in new:
+        c["pin_comment"] = str(new.get("pin_comment") or "").strip()[:500]
     if "split_platforms" in new:
         c["split_platforms"] = bool(new["split_platforms"])
     if "order" in new:

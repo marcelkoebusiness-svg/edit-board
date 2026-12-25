@@ -394,6 +394,10 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
       <input type="password" name="zernio_key" autocomplete="off" placeholder="Paste a new key to replace the current one">
     </label>
     <p class="hint" id="keyHint"></p>
+    <label>Pinned comment on TikTok
+      <textarea name="pin_comment" rows="2" maxlength="500" placeholder="e.g. Try it free, link in bio 👆"></textarea>
+    </label>
+    <p class="hint" id="pinHint">The Poster adds this comment under every new TikTok post and pins it to the top, within 15 minutes after it goes live. Leave it empty to turn it off.</p>
     <label class="capsonly">Captions
       <textarea name="captions" rows="10" placeholder="First caption #hashtag&#10;&#10;Second caption #hashtag&#10;&#10;Third caption…"></textarea>
     </label>
@@ -1048,6 +1052,10 @@ async function openSettings() {
   if (![...f.timezone.options].some(o => o.value === s.timezone)) f.timezone.add(new Option(s.timezone, s.timezone));
   f.timezone.value = s.timezone;
   f.zernio_key.value = "";
+  f.pin_comment.value = s.pin_comment || "";
+  const ps = s.pin_status || {};
+  $("#pinHint").textContent = "The Poster adds this comment under every new TikTok post and pins it to the top, within 15 minutes after it goes live. Leave it empty to turn it off."
+    + (ps.pinned ? ` Pinned so far: ${ps.pinned}.` : "") + (ps.error ? ` Last problem: ${ps.error}` : "");
   $("#keyHint").textContent = s.key_hint ? `Current key: ${s.key_hint}. The key is shared by all campaigns.` : "No key yet. Find it in Zernio under Settings, API keys.";
   if (s.kind === "captions") {
     f.elements.name.value = s.name; f.zernio_groups.value = (s.zernio_groups || []).join(", ");
@@ -1084,7 +1092,7 @@ $("#sCancel").onclick = () => $("#settings").close();
 $("#sSave").onclick = async () => {
   const f = $("#sForm");
   const body = {first_post_time: f.first_post_time.value, minutes_between_posts: f.minutes_between_posts.value,
-                timezone: f.timezone.value, zernio_key: f.zernio_key.value};
+                timezone: f.timezone.value, zernio_key: f.zernio_key.value, pin_comment: f.pin_comment.value};
   if (f.dataset.kind === "captions") {
     Object.assign(body, {name: f.elements.name.value, zernio_groups: f.zernio_groups.value, captions: f.captions.value,
                          posts_per_day: f.posts_per_day.value, split_platforms: f.split_platforms.checked});
