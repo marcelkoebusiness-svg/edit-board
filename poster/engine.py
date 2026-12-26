@@ -351,11 +351,49 @@ def scan_videos(folder):
     return vids, bad, copies
 
 
+def save_log(log):
+    """Write the posting log safely: a full disk or a crash can never leave half a file behind."""
+    tmp = LOG_FILE + ".part"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(log, f, indent=1, ensure_ascii=False)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, LOG_FILE)
+
+
+def _repair_log(text):
+    """Read every complete entry from a log that was cut off halfway."""
+    dec, out, i = json.JSONDecoder(), [], text.find("[") + 1
+    while True:
+        while i < len(text) and text[i] in " \t\r\n,":
+            i += 1
+        if i >= len(text) or text[i] == "]":
+            break
+        try:
+            obj, i = dec.raw_decode(text, i)
+        except ValueError:
+            break
+        if isinstance(obj, dict):
+            out.append(obj)
+    return out
+
+
 def load_log():
-    if os.path.exists(LOG_FILE):
-        with open(LOG_FILE, encoding="utf-8") as f:
-            return json.load(f)
-    return []
+    if not os.path.exists(LOG_FILE):
+        return []
+    with open(LOG_FILE, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    try:
+        return json.loads(text)
+    except ValueError:
+        log = _repair_log(text)
+        try:      # keep the broken file next to it, then save the repaired list
+            shutil.copyfile(LOG_FILE, LOG_FILE + ".broken-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+            save_log(log)
+            print(f"posting log was cut off: repaired, kept {len(log)} entries", flush=True)
+        except OSError:
+            pass
+        return log
 
 
 # ---------------------------------------------------------------- planning
@@ -1397,8 +1435,7 @@ def finish_item(item, post_id, date_str, inbox=None, posted=None, campaign="airl
     if source:
         entry["source"] = source
     log.append(entry)
-    with open(LOG_FILE, "w", encoding="utf-8") as f:
-        json.dump(log, f, indent=1, ensure_ascii=False)
+    save_log(log)
 
 
 def archive_scripts(script_files, date_str):

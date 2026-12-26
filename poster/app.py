@@ -450,8 +450,7 @@ def run_posting(cid, date, tm):
                         if str(e.get("post_id")) == str(item["post_id"]):
                             e["when"] = item["when"]
                             e["moved_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-                    with open(engine.LOG_FILE, "w", encoding="utf-8") as f:
-                        json.dump(log, f, indent=1, ensure_ascii=False)
+                    engine.save_log(log)
                     STATE["done"] += 1
                     continue
                 if item.get("pair"):
@@ -1227,7 +1226,7 @@ def _save_archive(lst):
     os.replace(tmp, ARCHIVE_FILE)
 
 
-def archive_posted(keep_days=1, limit=None):
+def archive_posted(keep_days=0, limit=None):
     """Posted videos older than keep_days: fingerprint, upload to R2, then remove from the disk."""
     import urllib.request
     tok = _eb_token()
@@ -1332,7 +1331,9 @@ def cleanup_loop():
     while True:
         try:
             clean_leftovers()
-            archive_posted()
+            # Zernio already has every scheduled video, so the disk copy can go to R2 right away;
+            # when space runs low, today's posted videos go too
+            archive_posted(keep_days=-1 if shutil.disk_usage(engine.ROOT).free < 1.2e9 else 0)
             cut = time.time() - 7 * 86400
             if os.path.isdir(PIECE_DIR):        # half-finished uploads older than a day
                 for d in os.listdir(PIECE_DIR):
