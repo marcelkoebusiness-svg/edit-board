@@ -91,7 +91,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .lbin{background:var(--card);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;max-width:min(560px,94vw)}
 .lbh{display:flex;align-items:center;gap:12px}.lbh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lbx{border:0;background:var(--soft);width:34px;height:34px;border-radius:10px;font-size:20px;cursor:pointer;color:var(--ink)}
-#lb video{max-height:78vh;max-width:100%;border-radius:12px;background:#000}
+#lb video{max-height:78vh;max-width:100%;border-radius:12px;background:#000}#lb img{max-height:78vh;max-width:100%;border-radius:12px}#lb audio{width:min(480px,86vw)}#lb iframe{border:0;border-radius:12px;background:#000}#lb iframe.tall{width:min(340px,86vw);height:min(720px,80vh)}#lb iframe.wide{width:min(800px,88vw);aspect-ratio:16/9}.lbin:has(iframe.wide){max-width:min(840px,94vw)}
 .tfolders{display:flex;flex-direction:column;gap:8px}.tfold,.pfold{position:relative;border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--card)}
 .tfold .tcx{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--mid);font-size:17px;line-height:1;cursor:pointer}.tfold .tcx:hover{color:#fff;background:var(--bad);border-color:var(--bad)}
 .tfh{display:flex;align-items:center;gap:10px;padding-right:34px}.pfold .tfh{padding-right:0}.ficon{font-size:26px}.tsel.sm{width:auto;font-size:13px;padding:6px 8px}.pfold a.bopen{text-decoration:none}
@@ -1783,18 +1783,48 @@ function openFix(id, coach) {
 
 // ---------- events ----------
 document.addEventListener("toggle", e => { const d = e.target; if (d.dataset?.tfopen !== undefined && T && T.folders[+d.dataset.tfopen]) T.folders[+d.dataset.tfopen].open = d.open; }, true);
-// watch a clip right here instead of downloading it
-document.addEventListener("click", e => {
-  const a = e.target.closest?.("[data-play]"); if (!a || !a.dataset.play) return;
-  if (/\.(jpe?g|png|webp|gif|heic|mp3|m4a|wav)$/i.test(a.dataset.pname || "")) return;
-  e.preventDefault(); e.stopPropagation();
+// open videos, pictures and TikTok/Instagram/YouTube/Drive links in a pop-up on this page instead of a new tab
+function popupFor(href, name) {
+  let u; try { u = new URL(href, location.href); } catch (e) { return null; }
+  const nm = (name || decodeURIComponent(u.pathname.split("/").pop() || "")).toLowerCase();
+  if (u.searchParams.has("dl")) return null;                                   // a download link stays a download
+  const own = u.origin === location.origin && /^\/(f|_blob)\//.test(u.pathname);
+  const ext = (nm.match(/\.([a-z0-9]+)$/) || [])[1] || "";
+  if (own || /\.(mp4|mov|m4v|webm|jpe?g|png|webp|gif|mp3|m4a|wav)$/i.test(u.pathname)) {
+    if (/^(jpe?g|png|webp|gif)$/.test(ext)) return {kind: "img", src: u.href, dl: own ? u.href + "?dl=1" : u.href};
+    if (/^(mp3|m4a|wav)$/.test(ext)) return {kind: "audio", src: u.href, dl: own ? u.href + "?dl=1" : u.href};
+    if (ext && !/^(mp4|mov|m4v|webm|qt)$/.test(ext) && own) return null;      // zip, pdf, … just download
+    return {kind: "video", src: u.href, dl: own ? u.href + "?dl=1" : u.href};
+  }
+  const h = u.hostname.replace(/^www\.|^m\./, "");
+  let m;
+  if (h.endsWith("tiktok.com") && (m = u.pathname.match(/\/video\/(\d+)/))) return {kind: "frame", src: "https://www.tiktok.com/embed/v2/" + m[1], open: u.href, tall: true};
+  if (h === "instagram.com" && (m = u.pathname.match(/\/(reels?|p|tv)\/([\w-]+)/))) return {kind: "frame", src: `https://www.instagram.com/${m[1] === "reels" ? "reel" : m[1]}/${m[2]}/embed`, open: u.href, tall: true};
+  if (h === "youtu.be" && (m = u.pathname.match(/^\/([\w-]{6,})/))) return {kind: "frame", src: "https://www.youtube.com/embed/" + m[1], open: u.href};
+  if (h === "youtube.com" && (m = u.pathname.match(/\/shorts\/([\w-]+)/) || (u.searchParams.get("v") && [0, u.searchParams.get("v")]))) return {kind: "frame", src: "https://www.youtube.com/embed/" + m[1], open: u.href, tall: u.pathname.includes("/shorts/")};
+  if (h === "drive.google.com" && (m = u.pathname.match(/\/file\/d\/([\w-]+)/))) return {kind: "frame", src: `https://drive.google.com/file/d/${m[1]}/preview`, open: u.href, tall: true};
+  return null;
+}
+function openPopup(p, title) {
   let lb = document.getElementById("lb");
   if (!lb) { lb = document.createElement("div"); lb.id = "lb"; lb.setAttribute("role", "dialog"); lb.setAttribute("aria-modal", "true"); document.body.append(lb);
     lb.addEventListener("click", ev => { if (ev.target === lb || ev.target.closest(".lbx")) { lb.hidden = true; lb.innerHTML = ""; } }); }
-  lb.innerHTML = `<div class="lbin"><div class="lbh"><b>${esc(a.dataset.pname || "")}</b><a class="linkish" href="${esc(a.dataset.play)}?dl=1">Download</a><button type="button" class="lbx" aria-label="Close">×</button></div>
-    <video src="${esc(playUrl(a.dataset.play))}" crossorigin="anonymous" controls autoplay playsinline></video><p class="hint lbno" hidden>This video can't play in the browser. Use Download.</p></div>`;
+  const head = `<div class="lbh"><b>${esc(title || "")}</b>${p.dl ? `<a class="linkish" href="${esc(p.dl)}">Download</a>` : `<a class="linkish" href="${esc(p.open)}" target="_blank" rel="noopener">Open in a new tab</a>`}<button type="button" class="lbx" aria-label="Close">×</button></div>`;
+  const body = p.kind === "img" ? `<img src="${esc(p.src)}" alt="${esc(title || "")}">`
+    : p.kind === "audio" ? `<audio src="${esc(p.src)}" controls autoplay></audio>`
+    : p.kind === "frame" ? `<iframe src="${esc(p.src)}" class="${p.tall ? "tall" : "wide"}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>`
+    : `<video src="${esc(playUrl(p.src))}" crossorigin="anonymous" controls autoplay playsinline></video><p class="hint lbno" hidden>This video can't play in the browser. Use Download.</p>`;
+  lb.innerHTML = `<div class="lbin">${head}${body}</div>`;
   lb.hidden = false;
-  const vid = lb.querySelector("video"); vid.addEventListener("error", () => { lb.querySelector(".lbno").hidden = false; });
+  const vid = lb.querySelector("video"); if (vid) vid.addEventListener("error", () => { lb.querySelector(".lbno").hidden = false; });
+}
+document.addEventListener("click", e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return;          // ⌘-click still opens a new tab
+  const a = e.target.closest?.("[data-play], a[href]"); if (!a || a.closest("#lb .lbh") || a.hasAttribute("download") || a.dataset.nopop !== undefined) return;
+  const href = a.dataset.play || a.getAttribute("href"); if (!href || href.startsWith("#") || href.startsWith("/api/")) return;
+  const p = popupFor(href, a.dataset.pname); if (!p) return;
+  e.preventDefault(); e.stopPropagation();
+  openPopup(p, a.dataset.pname || a.querySelector("span")?.textContent || a.textContent.trim().slice(0, 80));
 }, true);
 document.addEventListener("keydown", e => { const lb = document.getElementById("lb"); if (e.key === "Escape" && lb && !lb.hidden) { e.stopPropagation(); lb.hidden = true; lb.innerHTML = ""; } }, true);
 // keep day/night the same on both sites: links to the Poster carry the current look
