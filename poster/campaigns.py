@@ -538,6 +538,14 @@ def to_bin(path):
         dest = os.path.join(trash, f"{stem} {time.strftime('%H.%M.%S')}{ext}")
     try:
         os.rename(path, dest)
+        if engine.ONLINE:          # the Bin is emptied a day after things land in it, not a day after they were made
+            now = time.time()
+            for dp, _, files in os.walk(dest) if os.path.isdir(dest) else [(os.path.dirname(dest), [], [os.path.basename(dest)])]:
+                for f in files:
+                    try:
+                        os.utime(os.path.join(dp, f), (now, now))
+                    except OSError:
+                        pass
         return
     except OSError:
         pass

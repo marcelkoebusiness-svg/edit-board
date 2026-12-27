@@ -1397,7 +1397,7 @@ def disk_report():
 
 
 def cleanup_loop():
-    """Online the disk is small: posted videos go to R2 after a day and leave the disk after 2 days; the Bin is emptied after 7."""
+    """Online the disk is small: posted videos go to R2 after a day and leave the disk after 2 days; the Bin is emptied after 1 day."""
     while True:
         try:
             clean_leftovers()
@@ -1410,7 +1410,7 @@ def cleanup_loop():
                     pd = os.path.join(PIECE_DIR, d)
                     if os.path.getmtime(pd) < time.time() - 86400:
                         shutil.rmtree(pd, ignore_errors=True)
-            dirs = [(engine.POSTED, 2), (os.path.join(engine.ROOT, "Bin"), 7)]
+            dirs = [(engine.POSTED, 2), (os.path.join(engine.ROOT, "Bin"), 1)]
             cdir = os.path.join(engine.ROOT, "Campaigns")
             if os.path.isdir(cdir):
                 dirs += [(os.path.join(cdir, d, "2 - Posted"), 2) for d in os.listdir(cdir)]
