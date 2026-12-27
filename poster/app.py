@@ -179,18 +179,18 @@ def stories_runway(camps, today):
         # month view like the iPhone calendar: this month (Monday-first weeks), plus the next weeks if the month is ending
         alld = {st["date"] for st in mine if st.get("status") != "draft" and st.get("date")}
         first = min(alld) if alld else today.isoformat()
-        start = today.replace(day=1)
-        start -= engine.dt.timedelta(days=start.weekday())
-        weeks = 6 if (today - start).days < 28 else 7
+        # 1 week back, this week, 3 weeks ahead
+        start = today - engine.dt.timedelta(days=today.weekday() + 7)
         month = []
-        for i in range(weeks * 7):
+        for i in range(5 * 7):
             d = start + engine.dt.timedelta(days=i)
             iso = d.isoformat()
-            st = "y" if iso in alld else ("" if iso < first or iso > (today + engine.dt.timedelta(days=13)).isoformat() else "n")
-            month.append([iso, d.day, st, d.month == today.month])
+            st = "y" if iso in alld else ("" if iso < first else "n")
+            month.append([iso, d.day, st, True])
+        last = start + engine.dt.timedelta(days=34)
         out.append({"id": c["id"], "name": c["name"], "covered": covered, "gap": (today + engine.dt.timedelta(days=covered)).isoformat(),
                     "days": [[d, d in days] for d in strip], "drafts": drafts, "planned": len(days), "month": month,
-                    "month_name": today.strftime("%B")})
+                    "month_name": start.strftime("%B") if start.month == last.month else f"{start.strftime('%B')} – {last.strftime('%B')}"})
     return out
 
 
