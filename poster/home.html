@@ -253,7 +253,7 @@ setInterval(greet, 30000);
 addEventListener("focus", load);
 }
 </script>
-<script src="/nav.js">
+<script>
 document.addEventListener("click", async e => {
   const add = e.target.closest && e.target.closest("[data-qadd]"), del = e.target.closest && e.target.closest("[data-qdel]");
   if (!add && !del) return;
@@ -271,6 +271,7 @@ document.addEventListener("click", async e => {
   location.reload();
 });
 </script>
+<script src="/nav.js"></script>
 <dialog class="ncd" id="ncd"><form id="ncForm" onsubmit="return false">
   <h3>New campaign</h3>
   <label>Name<input type="text" name="name" required autocomplete="off" placeholder="e.g. Moonshot"></label>
