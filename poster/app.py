@@ -917,6 +917,8 @@ class Handler(BaseHTTPRequestHandler):
                     engine.take_source(inbox, os.path.basename(p))
                 skipped(cid).discard(body.get("key", ""))
                 self._json({"ok": True})
+            elif u.path == "/api/recover-log":
+                self._json(recover_log(int(body.get("days") or 4)))
             elif u.path == "/api/delete-campaign":
                 if is_airlearn(cid):
                     raise ValueError("Airlearn can't be deleted.")
@@ -1094,6 +1096,56 @@ def runway_now():
         tgt = max(1, int(c.get("target") or 1))
         out[c["name"]] = {"days": round(left + (c.get("coming") or {}).get("poster", 0) / tgt, 1), "target": tgt}
     return out
+
+
+def recover_log(days=4):
+    """Posts that are in Zernio but missing from the posting log (e.g. after the log got cut off): add them back."""
+    key = engine.load_key()
+    if not key:
+        return {"added": 0, "error": "no Zernio key"}
+    groups = engine._call("GET", "/account-groups", key).get("groups", [])
+    group_of = {}
+    for g in groups:
+        for aid in g.get("accountIds", []):
+            group_of.setdefault(aid, g.get("name", ""))
+    camp_of = {}          # zernio group name (lower) -> (campaign id, group label)
+    for g in engine.load_settings().get("groups", []):
+        camp_of[str(g.get("zernio_group", "")).strip().lower()] = ("airlearn", g.get("zernio_group", ""))
+    for c in campaigns.list_campaigns():
+        for gname in (campaigns.get(c["id"]) or {}).get("zernio_groups") or []:
+            camp_of[str(gname).strip().lower()] = (c["id"], gname)
+    log = engine.load_log()
+    have = {x.strip() for e in log for x in str(e.get("post_id") or "").split(",")}
+    since = (engine.dt.datetime.now(engine.dt.timezone.utc) - engine.dt.timedelta(days=days)).isoformat()[:19]
+    added, page = [], 1
+    while page <= 10:
+        res = engine._call("GET", f"/posts?limit=100&page={page}", key, tries=1)
+        items = res.get("posts") or res.get("data") or []
+        for it in items:
+            pid = str(it.get("_id") or it.get("id") or "")
+            if not pid or pid in have or str(it.get("createdAt") or "") < since:
+                continue
+            if str(it.get("status") or "").lower() not in ("scheduled", "published", "posted", "publishing"):
+                continue
+            accs = [(p.get("accountId") or {}).get("_id") if isinstance(p.get("accountId"), dict) else p.get("accountId") for p in it.get("platforms") or []]
+            gname = next((group_of.get(a) for a in accs if group_of.get(a)), "")
+            cid, glabel = camp_of.get(gname.strip().lower(), (None, gname))
+            when = it.get("scheduledFor") or it.get("publishedAt")
+            if not cid or not when:
+                continue
+            media = (it.get("mediaItems") or [{}])[0]
+            fname = str(media.get("filename") or str(media.get("url") or "").rsplit("/", 1)[-1] or "video.mp4")
+            log.append({"key": f"recovered:{pid}", "campaign": cid, "group": glabel, "when": str(when).replace("Z", "+00:00"),
+                        "post_id": pid, "file": fname, "source": "recovered", "logged_at": engine.dt.datetime.now().isoformat()})
+            have.add(pid)
+            added.append(f"{cid}/{glabel}")
+        if len(items) < 100:
+            break
+        page += 1
+    if added:
+        engine.save_log(log)
+    from collections import Counter
+    return {"added": len(added), "per_group": dict(Counter(added))}
 
 
 PIN_FILE = os.path.join(engine.ROOT, "app", "pinned.json")
