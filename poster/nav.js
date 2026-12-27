@@ -59,3 +59,5 @@ document.addEventListener("click", function (e) {
   if (!a || a.href.indexOf("https://edit-board-production.up.railway.app") !== 0) return;
   var u = new URL(a.href); u.searchParams.set("look", document.documentElement.dataset.theme === "dark" ? "night" : "day"); a.href = u.toString();
 }, true);
+// phone: keep the current page link in view in the swipeable row
+setTimeout(function () { try { var n = document.querySelector(".mainnav"), c = n && n.querySelector("a[aria-current]"); if (n && c && n.scrollWidth > n.clientWidth) n.scrollLeft = c.offsetLeft - n.clientWidth / 2 + c.offsetWidth / 2; } catch (e) {} }, 300);

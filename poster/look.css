@@ -88,3 +88,19 @@ html header.has-mainbar #tabs, html header.has-mainbar #ptabs { margin: 0; }
 html.online [data-act="folder"] { display: none !important; }
 .logoutbtn { border: 1px solid var(--line); background: none; color: var(--mid); border-radius: 10px; padding: 8px 12px; font: 500 14px var(--look-font); cursor: pointer; }
 .logoutbtn:hover { color: var(--ink); background: var(--sunk); }
+
+/* ---------- phone: compact top bar, page links in one row you can swipe ---------- */
+@media (max-width: 700px) {
+  .mainbar { gap: 8px 10px; padding: 10px 12px 8px; padding-top: max(10px, env(safe-area-inset-top)); min-height: 0; }
+  .mainbar .brand { order: 1; font-size: 17px; }
+  .mainright { order: 2; gap: 6px; }
+  .mainright button, .mainright .logoutbtn { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+  .mainnav { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; box-sizing: content-box; }
+  .mainnav::-webkit-scrollbar { display: none; }
+  #conn span { display: none; }      /* the Zernio dot stays, the words go */
+  #conn { padding: 6px 10px; }
+  .mainnav a { flex: 0 0 auto; white-space: nowrap; padding: 7px 12px; font-size: 14px; }
+  html header.has-mainbar > .top-in, html header.has-mainbar > .ptop-in { padding: 0 12px 8px; overflow-x: auto; scrollbar-width: none; }
+  html header.has-mainbar #tabs, html header.has-mainbar #ptabs { flex-wrap: nowrap; }
+  html header.has-mainbar #tabs > *, html header.has-mainbar #ptabs > * { flex: 0 0 auto; white-space: nowrap; }
+}

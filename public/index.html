@@ -224,8 +224,12 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
   .pbar{flex-wrap:wrap;gap:8px 8px!important;padding:10px 12px 8px!important;padding-top:max(10px,env(safe-area-inset-top))!important}
   .pbar .brand{order:1}.pbar .pright{order:2;margin-left:auto;display:flex;gap:6px;flex-wrap:nowrap}
   .pbar .pright .pbtn{padding:7px 10px;font-size:13px;white-space:nowrap}
-  .pbar .mainnav:not([hidden]){order:3;display:flex;flex-wrap:nowrap;overflow-x:auto;width:100%;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-  .pbar .mainnav a{white-space:nowrap;padding:7px 11px;font-size:14px}
+  .pbar .brand{font-size:17px}
+  .pbar .mainnav:not([hidden]){order:3;display:flex;flex-wrap:nowrap;overflow-x:auto;width:calc(100% + 24px);margin:0 -12px;padding:0 12px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .pbar .mainnav::-webkit-scrollbar{display:none}
+  .pbar .mainnav a{flex:0 0 auto;white-space:nowrap;padding:7px 12px;font-size:14px}
+  .pbar .pright .pbtn,.pbar .pright .lookbtn{min-height:36px;height:36px}
+  #who,.whodot{display:none}
   .veil .panel.big .pvid{max-height:58vh;width:auto;max-width:100%;margin:0 auto}
   .top .prbtn,.top .sw{font-size:15px}
 }
@@ -234,7 +238,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
   <span id="posterLinks" class="mainnav" hidden><a href="https://poster-production-6480617e.up.railway.app/">Home</a><a href="https://poster-production-6480617e.up.railway.app/post">Posting</a><a href="https://poster-production-6480617e.up.railway.app/calendar">Calendar</a><a href="https://poster-production-6480617e.up.railway.app/stories">Stories</a><a href="https://poster-production-6480617e.up.railway.app/variations">Variations</a><a aria-current="page">Edit board</a></span>
   <span class="pright">
     <button type="button" class="pbtn" id="peopleBtn" hidden>Logins</button>
-    <button type="button" class="pbtn" id="logoutBtn" title="Log out"><span id="who"></span> · Log out</button>
+    <button type="button" class="pbtn" id="logoutBtn" title="Log out"><span id="who"></span><span class="whodot"> · </span>Log out</button>
     <button type="button" class="lookbtn" id="lookBtn" aria-label="Switch day or night look" title="Day or night look"><svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
   </span>
 </nav>
@@ -1345,6 +1349,8 @@ function pushHelp() {
   return "You get a notification the moment your editor sends videos for review, even when the board is closed.";
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+// phone: scroll the page links so "Edit board" is in view
+setTimeout(() => { const n = document.querySelector(".pbar .mainnav"), c = n && n.querySelector("a[aria-current]"); if (n && c && n.scrollWidth > n.clientWidth) n.scrollLeft = c.offsetLeft - n.clientWidth / 2 + c.offsetWidth / 2; }, 300);
 function b64ToBytes(b64) { const s = atob((b64 + "=".repeat((4 - b64.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, c => c.charCodeAt(0)); }
 async function enablePush() {
   if (!pushOk()) { toast(pushHelp()); return false; }
