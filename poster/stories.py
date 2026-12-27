@@ -23,7 +23,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STORIES_FILE = os.path.join(engine.ROOT, "app", "stories.json")
 MEDIA = os.path.join(engine.ROOT, "Stories")          # the story files, one folder per campaign
 STORY_PLATFORMS = ("instagram", "facebook")
-MEDIA_EXT = {".mp4", ".mov", ".m4v", ".jpg", ".jpeg", ".png", ".webp", ".heic"}
+MEDIA_EXT = {".mp4", ".mov", ".m4v", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
+
+
+def heic_to_jpg(path):
+    """iPhone photos (.heic): Instagram/Zernio and browsers don't take them, so turn them into a .jpg next to it."""
+    from PIL import Image, ImageOps
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+    out = os.path.splitext(path)[0] + ".jpg"
+    n = 2
+    while os.path.exists(out):
+        out = f"{os.path.splitext(path)[0]} {n}.jpg"
+        n += 1
+    with Image.open(path) as im:
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        im.save(out, "JPEG", quality=92)
+    return out
 _LOCK = threading.Lock()
 
 
@@ -59,7 +75,7 @@ def media_path(story):
 
 
 def is_image(name):
-    return os.path.splitext(name)[1].lower() in {".jpg", ".jpeg", ".png", ".webp", ".heic"}
+    return os.path.splitext(name)[1].lower() in {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 
 
 def when(story):
@@ -98,6 +114,13 @@ def add(cid, name, stream, length):
         os.remove(tmp)
         raise ValueError(f"{name}: the upload was cut off. Try again.")
     os.replace(tmp, os.path.join(folder, final))
+    if ext in (".heic", ".heif"):
+        try:
+            jpg = heic_to_jpg(os.path.join(folder, final))
+            os.remove(os.path.join(folder, final))
+            final = os.path.basename(jpg)
+        except Exception as e:  # noqa
+            raise ValueError(f"{name}: couldn't read this iPhone photo ({e}). Export it as JPG and drop it again.")
     d, t = default_slot()
     story = {"id": uuid.uuid4().hex[:12], "campaign": cid, "file": final, "date": d, "time": t,
              "groups": groups_of(cid), "link": "", "sticker": "", "status": "draft",
@@ -167,6 +190,9 @@ def mark_done(sid, group, done):
 def _upload(key, path):
     """Uploads a picture or video to Zernio; returns (url, 'image'|'video')."""
     name = os.path.basename(path)
+    if os.path.splitext(name)[1].lower() in (".heic", ".heif"):     # an older upload: turn it into a .jpg first
+        path = heic_to_jpg(path)
+        name = os.path.basename(path)
     if is_image(name):
         ctype = mimetypes.guess_type(name)[0] or "image/jpeg"
         pre = engine._call("POST", "/media/presign", key,
