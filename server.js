@@ -158,11 +158,64 @@ app.delete("/api/users/:id", need("owner"), async (req, res) => {
 // board data: everything changed since a revision (the page asks every few seconds)
 app.get("/api/sync", need(), async (req, res) => {
   const since = Number(req.query.since || 0);
-  const r = await (await db()).query("SELECT coll, id, data, rev, deleted FROM docs WHERE rev > $1 ORDER BY rev", [since]);
+  const r = await (await db()).query("SELECT coll, id, data, rev, deleted FROM docs WHERE rev > $1 AND coll <> 'private' ORDER BY rev", [since]);
   res.json({ rev: REV, docs: r.rows.map(d => ({ c: d.coll, id: d.id, rev: Number(d.rev), del: d.deleted, data: d.deleted ? null : JSON.parse(d.data) })) });
 });
+// ---------- notifications to Marcel (Discord webhook) when editors hand things in ----------
+let APP_URL = process.env.APP_URL || "";
+const NQ = [];          // waiting events, sent together so a hand-in of 10 videos is one message
+let nTimer = null, nFirst = 0;
+async function notifyCfg() {
+  const r = (await (await db()).query("SELECT data FROM docs WHERE coll = 'private' AND id = 'notify'")).rows[0];
+  return r ? JSON.parse(r.data) : {};
+}
+async function sendDiscord(url, content) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: content.slice(0, 1900), allowed_mentions: { parse: [] } }) });
+  if (!r.ok) throw new Error("Discord said " + r.status);
+}
+function queueNotify(ev) {
+  NQ.push(ev);
+  if (!nFirst) nFirst = Date.now();
+  clearTimeout(nTimer);
+  nTimer = setTimeout(flushNotify, Date.now() - nFirst > 150000 ? 0 : 45000);
+}
+async function flushNotify() {
+  const evs = NQ.splice(0); nFirst = 0;
+  if (!evs.length) return;
+  try {
+    const cfg = await notifyCfg(); if (!cfg.discord) return;
+    const lines = [];
+    const hand = evs.filter(e => e.kind === "review");
+    if (hand.length) {
+      const by = [...new Set(hand.map(e => e.by))].join(" & ");
+      const groups = {};
+      hand.forEach(e => { const k = e.group || e.name; groups[k] = (groups[k] || 0) + 1; });
+      lines.push(`🎬 **${by}** sent ${hand.length === 1 ? "a video" : hand.length + " videos"} for you to review:`);
+      Object.entries(groups).forEach(([k, n]) => lines.push(`• ${k}${n > 1 ? ` (${n})` : ""}`));
+    }
+    evs.filter(e => e.kind === "feedback").forEach(e => lines.push(`💬 **${e.by}** left ${e.bug ? "a bug" : "an idea"}: ${e.text.slice(0, 200)}`));
+    if (APP_URL) lines.push(APP_URL);
+    await sendDiscord(cfg.discord, lines.join("\n"));
+  } catch (e) { console.error("notify failed:", e.message); }
+}
+app.get("/api/notify", need("owner"), async (req, res) => { const c = await notifyCfg(); res.json({ discord: c.discord ? "set" : "" }); });
+app.post("/api/notify", need("owner"), async (req, res) => {
+  const url = String((req.body || {}).discord || "").trim();
+  if (url && !/^https:\/\/(discord|discordapp|ptb\.discord|canary\.discord)\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(url)) return res.status(400).json({ error: "That isn't a Discord webhook link. It starts with https://discord.com/api/webhooks/" });
+  const p = await db(), json = JSON.stringify({ discord: url });
+  const cur = (await p.query("SELECT 1 FROM docs WHERE coll = 'private' AND id = 'notify'")).rows[0];
+  if (cur) await p.query("UPDATE docs SET data = $1 WHERE coll = 'private' AND id = 'notify'", [json]);
+  else await p.query("INSERT INTO docs (coll, id, data, rev, deleted) VALUES ('private', 'notify', $1, 0, FALSE)", [json]);
+  if (url && (req.body || {}).test) {
+    try { await sendDiscord(url, "✅ The Edit board can reach you here. You'll get a message when an editor sends videos to review." + (APP_URL ? "\n" + APP_URL : "")); }
+    catch (e) { return res.status(400).json({ error: "Saved, but the test message didn't arrive (" + e.message + "). Check the link." }); }
+  }
+  res.json({ ok: true });
+});
+
 // write one document: op = set | update | delete | add
 app.post("/api/doc", need(), async (req, res) => {
+  if (!APP_URL && req.get("host")) APP_URL = (req.get("host").startsWith("localhost") ? "http://" : "https://") + req.get("host");
   let { coll, id: givenId, op, data } = req.body || {};
   if (!COLLS.has(coll)) return res.status(400).json({ error: "Unknown collection." });
   // editors may update videos and send ideas/bugs; everything else is Marcel's
@@ -191,6 +244,18 @@ app.post("/api/doc", need(), async (req, res) => {
   if (cur) await p.query("UPDATE docs SET data = $1, rev = $2, deleted = $3 WHERE coll = $4 AND id = $5", [json, rev, next === null, coll, id]);
   else await p.query("INSERT INTO docs (coll, id, data, rev, deleted) VALUES ($1,$2,$3,$4,$5)", [coll, id, json, rev, next === null]);
   res.json({ ok: true, id, rev });
+  // tell Marcel when an editor hands something in or writes to him
+  try {
+    if (req.user.role !== "owner") {
+      const who = req.user.name || req.user.email;
+      if (coll === "videos" && op === "update" && next && next.status === "review" && JSON.parse(cur.data).status !== "review") {
+        const c = (await p.query("SELECT data FROM docs WHERE coll = 'campaigns' AND id = $1", [next.campaign || ""])).rows[0];
+        const cname = c ? JSON.parse(c.data).name : "";
+        queueNotify({ kind: "review", by: who, name: next.name, group: [cname, next.kind === "demo" ? "Demo: " + next.name : (next.batch ? next.format || "" : next.name)].filter(Boolean).join(" · ") });
+      }
+      if (coll === "feedback" && op === "add") queueNotify({ kind: "feedback", by: who, text: next.text || "", bug: next.kind === "bug" });
+    }
+  } catch (e) { console.error("notify queue:", e.message); }
 });
 
 // uploads straight from the browser to R2, in parts (big videos are fine)

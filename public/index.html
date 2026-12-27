@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Edit board">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070c16">
 <title>Edit board</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -211,6 +218,16 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .pbar a{padding:7px 12px;border-radius:9px;color:var(--mid);text-decoration:none;font-weight:500}
 .pbar a:hover{color:var(--ink);background:rgba(127,127,127,.12)}
 .pbar a[aria-current]{color:var(--ink);background:rgba(127,127,127,.12)}
+/* phone: the page links become one row you can swipe, buttons stay small and on one line */
+@media (max-width: 700px){
+  .pbar{flex-wrap:wrap;gap:8px 8px!important;padding:10px 12px 8px!important;padding-top:max(10px,env(safe-area-inset-top))!important}
+  .pbar .brand{order:1}.pbar .pright{order:2;margin-left:auto;display:flex;gap:6px;flex-wrap:nowrap}
+  .pbar .pright .pbtn{padding:7px 10px;font-size:13px;white-space:nowrap}
+  .pbar .mainnav:not([hidden]){order:3;display:flex;flex-wrap:nowrap;overflow-x:auto;width:100%;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .pbar .mainnav a{white-space:nowrap;padding:7px 11px;font-size:14px}
+  .veil .panel.big .pvid{max-height:58vh;width:auto;max-width:100%;margin:0 auto}
+  .top .prbtn,.top .sw{font-size:15px}
+}
 </style>
 <nav class="pbar" id="pbar" aria-label="Pages"><a class="brand" href="https://poster-production-6480617e.up.railway.app/"><i aria-hidden="true"></i><b>Edit board</b></a>
   <span id="posterLinks" class="mainnav" hidden><a href="https://poster-production-6480617e.up.railway.app/">Home</a><a href="https://poster-production-6480617e.up.railway.app/post">Posting</a><a href="https://poster-production-6480617e.up.railway.app/calendar">Calendar</a><a href="https://poster-production-6480617e.up.railway.app/stories">Stories</a><a href="https://poster-production-6480617e.up.railway.app/variations">Variations</a><a aria-current="page">Edit board</a></span>
@@ -324,7 +341,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .pleft .pvwrap[data-mode=desk] .pvid{height:calc(100dvh - 250px)}
 .panel.center.big{width:min(760px,96vw)}.panel.big .pvid{max-height:72vh}
 .panel.center.big.wide{width:auto;max-width:96vw}.pcols{display:grid;grid-template-columns:auto min(420px,40vw);gap:24px;align-items:start}
-.pleft{position:sticky;top:64px}.pleft .pvid{height:calc(100dvh - 196px);max-height:none;width:auto;max-width:56vw}.pright{display:flex;flex-direction:column;gap:16px;min-width:0;align-items:stretch;text-align:left}.pright>.two{width:100%}.panel.big h3{overflow-wrap:anywhere}
+.pleft{position:sticky;top:64px}.pleft .pvid{height:calc(100dvh - 196px);max-height:none;width:auto;max-width:56vw}.pvright{display:flex;flex-direction:column;gap:16px;min-width:0;align-items:stretch;text-align:left}.pvright>.two{width:100%}.panel.big h3{overflow-wrap:anywhere}
 .edbtn{align-self:flex-start;font:inherit;font-weight:600;font-size:14px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}.edbtn:hover{border-color:var(--mid)}
 .ph{display:flex;align-items:flex-start;gap:12px}
 .ph h3{margin:0;font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
@@ -860,7 +877,7 @@ function renderPanelNow() {
   const pv = $("#veil .panel.big .pvwrap");
   if (pv && matchMedia("(min-width: 900px)").matches) {
     const panel = pv.closest(".panel"), cols = document.createElement("div"), left = document.createElement("div"), right = document.createElement("div");
-    cols.className = "pcols"; left.className = "pleft"; right.className = "pright";
+    cols.className = "pcols"; left.className = "pleft"; right.className = "pvright";
     [...panel.children].filter(el => !el.classList.contains("ph")).forEach(el => (el === pv ? left : right).append(el));
     cols.append(left, right); panel.append(cols); panel.classList.add("wide");
   }
@@ -1318,6 +1335,7 @@ window.__offline = off => { const el = document.getElementById("status"); if (el
 // ---------- logins for editors (Marcel only) ----------
 async function openPeople() {
   const list = await (await fetch("/api/users")).json().catch(() => []);
+  const nset = !!((await (await fetch("/api/notify")).json().catch(() => ({}))).discord);
   $("#veil").className = "veil mid";
   $("#veil").innerHTML = `<div class="panel center" role="dialog" aria-modal="true" aria-label="Logins">
     <div class="ph"><h3>Logins</h3><button type="button" class="x" data-close aria-label="Close">×</button></div>
@@ -1329,12 +1347,26 @@ async function openPeople() {
     <label class="f">Email<input id="pEmail" class="bigin" type="email"></label>
     <label class="f">Password (at least 8 characters, send it to them yourself)<input id="pPass" class="bigin" type="text" value="${esc(Math.random().toString(36).slice(2, 7) + "-" + Math.random().toString(36).slice(2, 7))}"></label>
     <button type="button" class="go" id="pAdd">Add editor</button>
-    <p class="hint">Editors only see the board: their videos, your instructions and notes. They can't make tickets, change campaigns or see logins.</p></div>`;
+    <p class="hint">Editors only see the board: their videos, your instructions and notes. They can't make tickets, change campaigns or see logins.</p>
+    <b>🔔 Get a message when your editor sends something</b>
+    <p class="hint" style="margin:0">Paste a Discord webhook link here (in Discord: your channel → ⚙️ Edit channel → Integrations → Webhooks → New webhook → Copy webhook URL). You'll get one message per hand-in, with the link to the board.</p>
+    <label class="f">Discord webhook link<input id="nDiscord" class="bigin" type="url" autocomplete="off" placeholder="${nset ? "Saved. Paste a new link to change it" : "https://discord.com/api/webhooks/…"}"></label>
+    <div class="two"><button type="button" class="go" id="nSave">Save and send a test</button>${nset ? `<button type="button" class="ghost" id="nOff">Turn off</button>` : ""}</div></div>`;
   $("#veil").hidden = false;
 }
 document.addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.id === "peopleBtn") openPeople();
+  if (t.id === "nSave" || t.id === "nOff") {
+    const url = t.id === "nOff" ? "" : $("#nDiscord").value.trim();
+    if (t.id === "nSave" && !url) { toast("Paste the webhook link first"); return; }
+    t.disabled = true;
+    const r = await fetch("/api/notify", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({discord: url, test: true})});
+    const j = await r.json().catch(() => ({}));
+    t.disabled = false;
+    if (!r.ok) { toast(j.error || "Couldn't save it"); return; }
+    toast(url ? "Saved. Check Discord for the test message." : "Turned off"); openPeople();
+  }
   if (t.id === "logoutBtn") { await fetch("/api/logout", {method: "POST"}); location.reload(); }
   if (t.id === "pAdd") {
     const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name: $("#pName").value, email: $("#pEmail").value, password: $("#pPass").value})});
