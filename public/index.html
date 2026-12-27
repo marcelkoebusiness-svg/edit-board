@@ -194,7 +194,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .fcard{position:relative;flex:0 0 170px;scroll-snap-align:start}
 .fpick{width:100%;display:flex;flex-direction:column;gap:4px;text-align:left;border:2px solid var(--line);border-radius:14px;padding:10px;background:var(--bg);color:var(--ink);cursor:pointer}
 .fpick:hover{border-color:var(--ink)}.fcard.on .fpick{border-color:#0f8a4a;cursor:default}
-.fpick video,.fph{width:100%;height:90px;border-radius:10px;background:#1e293b;object-fit:cover;display:flex;align-items:center;justify-content:center;color:#fff;font-size:34px;font-weight:700}
+.fpick video,.fpick img,.fph{width:100%;height:90px;border-radius:10px;background:#1e293b;object-fit:cover;display:flex;align-items:center;justify-content:center;color:#fff;font-size:34px;font-weight:700}
 .fname{font-weight:700;font-size:16px}.fmeta{font-size:12px;color:var(--mid);min-height:1em}
 .fdel{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.7);color:#fff;border-radius:999px;padding:5px 10px;font:600 12px/1 inherit;cursor:pointer}.fdel:hover{background:#c0262d}
 .saved{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.saved b{width:100%}
@@ -373,6 +373,8 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .panel.center.big{width:min(760px,96vw)}.panel.big .pvid{max-height:72vh}
 .panel.center.big.wide{width:auto;max-width:96vw}.pcols{display:grid;grid-template-columns:auto min(420px,40vw);gap:24px;align-items:start}
 .pleft{position:sticky;top:64px}.pleft .pvid{height:calc(100dvh - 196px);max-height:none;width:auto;max-width:56vw}.pvright{display:flex;flex-direction:column;gap:16px;min-width:0;align-items:stretch;text-align:left}.pvright>.two{width:100%}.panel.big h3{overflow-wrap:anywhere}
+.tedit{border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-weight:600;font-size:14px;padding:8px 12px;border-radius:10px;cursor:pointer;white-space:nowrap;margin-left:auto;margin-right:8px}.tedit:hover{border-color:var(--mid)}
+.instrbox{border:1px solid #f5b400;background:rgba(245,180,0,.12);border-radius:12px;padding:10px 14px;font-size:15px}
 .edbtn{align-self:flex-start;font:inherit;font-weight:600;font-size:14px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}.edbtn:hover{border-color:var(--mid)}
 .ph{display:flex;align-items:flex-start;gap:12px}
 .ph h3{margin:0;font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
@@ -618,7 +620,7 @@ function render() {
       const anyFix = l.some(v => v.status === "revision"), anyPrio = l.some(v => v.priority), first = l.slice().sort((a, b) => a.due.localeCompare(b.due))[0];
       return `<div class="big ${anyFix ? "red" : anyPrio ? "blk" : ""}"><div class="row1"><div style="display:flex;flex-direction:column;gap:6px;min-width:0">
         <span class="nm">${esc(gTitle(l))}</span><span class="tl ${isLate(first) ? "late" : ""}">${esc(gSub(l))} · ${esc(left(first))}</span></div>
-        ${hiVids(k).length > 1 ? `<button type="button" class="bopen hibtn" data-handin="${esc(k)}">⬆ Hand in all edits</button>` : ""}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${me.owner && l[0].ticketId && tickets[l[0].ticketId] ? `<button type="button" class="tedit" style="margin:0" data-tedit="${esc(l[0].ticketId)}">⚙️ Edit ticket</button>` : ""}${hiVids(k).length > 1 ? `<button type="button" class="bopen hibtn" data-handin="${esc(k)}">⬆ Hand in all edits</button>` : ""}</div></div>
         <div class="glist">${l.map(v => { const {lab} = row(v); return `<div class="grow">${thumb(v)}<span class="gn">${esc(v.name)}</span>${lab}
           ${me.owner ? `<button type="button" class="vdel" data-delv="${esc(v.id)}" aria-label="Delete ${esc(v.name)}" title="Delete this video">🗑</button>` : ""}<button type="button" class="bopen sm" data-open="${esc(v.id)}">Open</button></div>`; }).join("")}</div></div>`;
     }).join("");
@@ -695,7 +697,7 @@ function renderFull() {
     const last = kind === "revision" ? (v.history || []).filter(h => h.kind === "revision").at(-1) : null;
     const ro = kind !== "review" ? runsOut(v.campaign) : "";
     return `<div class="cwrap">${kind !== "review" ? flagBtn([v.id], v.priority) : ""}<button type="button" class="card ${late && !wait ? "late" : ""} ${wait ? "wait" : ""} ${v.priority && !late ? "prio" : ""} ${kind === "review" && R && !v.priority ? "hot" : ""}" data-open="${esc(v.id)}">
-      ${v.priority ? `<span class="pri">DO FIRST</span>` : ""}
+      ${v.priority ? `<span class="pri">DO FIRST</span>` : ""}${!me.owner && v.instrChanged && (v.instrSeen || "") < v.instrChanged && kind !== "review" ? `<span class="pri" style="background:#f5b400;color:#1a1200">📝 NEW INSTRUCTIONS</span>` : ""}
       <span class="r"><b>${esc(v.name)} ${kind === "review" ? `<em>v${v.version}</em>` : kind === "revision" ? `<em>round ${v.round}</em>` : ""}</b><span class="c">${esc(campName(v.campaign))}${v.format ? " · " + esc(v.format) : ""}</span></span>
       ${last ? `<span class="q">${last.coach ? "Coach: " : ""}“${esc(last.text.slice(0, 90))}${last.text.length > 90 ? "…" : ""}”</span>` : ""}
       ${ro ? `<span class="ro">${esc(ro)}</span>` : ""}<span class="t">${esc(sub)}</span></button></div>`;
@@ -710,7 +712,8 @@ function renderFull() {
       <button type="button" class="ghead" data-grp="${esc(kind + k)}" aria-expanded="${open}">${prio ? `<span class="pri">DO FIRST</span>` : ""}
         <span class="r"><b>${esc(l[0].format || "No format")}</b><span class="c">${esc(campName(l[0].campaign))}${l[0].batch ? " · " + esc(l[0].batch) : ""}</span></span>
         <span class="gcount">${l.length} videos</span>${ro ? `<span class="ro">${esc(ro)}</span>` : ""}<span class="t">${esc(sub)}</span><span class="chev" aria-hidden="true">▾</span></button>
-      ${kind !== "review" && hiVids(k).length > 1 ? `<div class="gact"><button type="button" class="ghost" data-handin="${esc(k)}">⬆ Hand in all edits</button></div>` : ""}
+      ${(() => { const tid = me.owner && l[0].ticketId && tickets[l[0].ticketId] ? l[0].ticketId : "", hi = kind !== "review" && hiVids(k).length > 1;
+        return tid || hi ? `<div class="gact">${hi ? `<button type="button" class="ghost" data-handin="${esc(k)}">⬆ Hand in all edits</button>` : ""}${tid ? `<button type="button" class="ghost" data-tedit="${esc(tid)}">⚙️ Edit ticket</button>` : ""}</div>` : ""; })()}
       ${kind === "review" && R ? `<div class="gact"><button type="button" class="ghost" data-revgrp="${esc(k)}">Watch one by one</button><button type="button" class="ghost okb" data-allgood="${esc(k)}">All good</button></div>` : ""}
       ${open ? `<div class="gin">${l.map(v => card(v, kind)).join("")}${me.owner ? `<button type="button" class="delgrp" data-delgrp="${esc(l.map(v => v.id).join(","))}">🗑 Delete this batch (${l.length} videos)</button>` : ""}</div>` : ""}</div>`;
   };
@@ -788,6 +791,9 @@ function renderPanelNow() {
   const R = reviewer();
   const stat = {todo: ["To edit", ""], editing: ["Editing", ""], review: [R ? "Your review" : "Marcel's review", "g"], revision: [`Revision, round ${v.round}`, ""], coach: ["With the coach", "g"], done: ["Coach approved: ready to post", "g"]}[v.status] || ["", ""];
   const raw = safeUrl(v.raw), newest = safeUrl(v.link), wait = blocker(v);
+  const instrNew = !me.owner && v.instrChanged && (v.instrSeen || "") < v.instrChanged && ["todo", "editing", "revision"].includes(v.status);
+  const instrNote = v.instrChanged ? ((v.history || []).filter(h => h.title === "📝 Marcel changed the instructions").at(-1) || {}).text || "" : "";
+  if (instrNew) setTimeout(() => db.doc("videos/" + v.id).update({instrSeen: new Date().toISOString()}).catch(() => {}), 4000);
   let act = "";
   if (["todo", "editing", "revision"].includes(v.status) && wait) {
     act = `<div class="waitbox">Wait for “${esc(wait.name)}” first. Marcel marked it as the one the other ${esc(campName(v.campaign))} videos depend on.</div>`;
@@ -833,7 +839,8 @@ function renderPanelNow() {
       <label class="row" style="align-items:center;gap:8px"><input type="checkbox" data-flag="blocks" ${v.blocks ? "checked" : ""} style="width:20px;height:20px"> Other ${esc(campName(v.campaign))} videos of this batch wait for this one</label></div>` : "";
   $("#veil").className = "veil mid";
   $("#veil").innerHTML = `<div class="panel center big" role="dialog" aria-modal="true" aria-label="${esc(v.name)}">
-    <div class="ph"><div><span class="hint">${esc(campName(v.campaign))}${v.batch ? " · " + esc(v.batch) : ""}${v.format ? " · " + esc(v.format) : ""}</span><h3>${esc(v.name)}</h3></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <div class="ph"><div><span class="hint">${esc(campName(v.campaign))}${v.batch ? " · " + esc(v.batch) : ""}${v.format ? " · " + esc(v.format) : ""}</span><h3>${esc(v.name)}</h3></div>${me.owner && v.ticketId && tickets[v.ticketId] ? `<button type="button" class="tedit" data-tedit="${esc(v.ticketId)}" title="Change the instructions of this ticket">⚙️ Edit ticket</button>` : ""}<button type="button" class="x" data-close aria-label="Close">×</button></div>
+    ${instrNew || (me.owner && v.instrChanged && ["todo", "editing", "revision"].includes(v.status)) ? `<div class="instrbox">📝 <b>Marcel changed the instructions</b>${instrNote ? ": " + esc(instrNote) : ""}${me.owner ? ` <span class="hint">(${(v.instrSeen || "") >= v.instrChanged ? "your editor has seen it" : "your editor hasn't opened it yet"})</span>` : ""}</div>` : ""}
     ${queue.length && queue.includes(v.id) ? `<div class="qbar">Video ${queueTotal - queue.length + 1} of ${queueTotal}${queue.length > 1 ? ` · <button type="button" class="linkish" data-skip>skip to the next one</button>` : ""}</div>` : ""}
     ${["review", "coach"].includes(v.status) && safeUrl(v.link) ? `<video class="pvid" data-key="${esc(v.id + "|" + v.link)}" crossorigin="anonymous" src="${esc(playUrl(safeUrl(v.link)))}" controls playsinline ${queue.includes(v.id) ? "autoplay" : ""} preload="auto"></video>` : ""}
     ${v.status === "review" && R && safeUrl(v.link) ? `<div class="two"><button type="button" class="bgo" data-act="approve">Good</button><button type="button" class="bno" data-fix="${esc(v.id)}">Fix it</button></div>` : ""}
@@ -1527,12 +1534,26 @@ function defaultHooks() {
     if (/\bhook\b/.test(nm)) { c.tag = "hook"; return; }
     if (!String(c.mime).startsWith("image/") && r.savedClips && r.savedClips.some(x => x.tag === "demo" || x.tag === "hookdemo" || x.tag === "cta")) c.tag = "hook"; });
 }
+// picture for a saved format: its reference video, or else a hook clip from a ticket that used this format
+function fmtThumb(id, f) {
+  const r = f.ref || {};
+  if (r.asset) return location.origin + "/_blob/" + r.asset;
+  const ts = Object.values(tickets).filter(t => t.campaign === f.campaign).sort((a, b) => String(b.created || "").localeCompare(String(a.created || "")));
+  for (const t of ts) {
+    const ri = (t.refs || []).findIndex(x => x.fromFormat === id || (x.name && x.name === f.name));
+    if (ri < 0) continue;
+    const c = (t.clips || []).find(c => c.ref === ri && (c.tag === "hook" || c.tag === "hookdemo") && safeUrl(c.url)) || (t.clips || []).find(c => c.ref === ri && safeUrl(c.url) && !/^image\//.test(c.mime || ""));
+    if (c) return new URL(c.url, location.origin).href;
+  }
+  const sc = (f.clips || []).find(c => safeUrl(c.url));
+  return sc ? new URL(sc.url, location.origin).href : "";
+}
 function formatsBar() {
   const list = Object.entries(formats).filter(([, f]) => f.campaign === T.campaign).sort((a, b) => String(b[1].used || "").localeCompare(String(a[1].used || "")));
   if (!list.length) return `<p class="hint">Tip: give the reference a name (like “Spinner”). It's saved, so next time you just tap it.</p>`;
   const inUse = new Set(T.refs.map(r => r.fromFormat));
   return `<b>Your saved formats</b><div class="fbar">${list.map(([id, f]) => {
-    const r = f.ref || {}, thumb = r.asset ? `<video crossorigin="anonymous" src="/_blob/${esc(r.asset)}#t=0.5" muted playsinline preload="metadata"></video>` : `<span class="fph">${esc((f.name || "?").slice(0, 1).toUpperCase())}</span>`;
+    const r = f.ref || {}, tu = fmtThumb(id, f), thumb = tu ? `<img class="vthumb" data-thumb="${esc(tu)}" alt="">` : `<span class="fph">${esc((f.name || "?").slice(0, 1).toUpperCase())}</span>`;
     const clips = (f.clips || []).map(c => (TAGS.find(t => t[0] === c.tag) || [, c.tag])[1]);
     return `<div class="fcard ${inUse.has(id) ? "on" : ""}"><button type="button" class="fpick" data-tformat="${esc(id)}" ${inUse.has(id) ? "disabled" : ""} aria-label="Use ${esc(f.name)}">${thumb}
       <span class="fname">${esc(f.name)}</span><span class="fmeta">${esc((r.types || []).join(", "))}</span>
@@ -1545,8 +1566,77 @@ function openTicket() {
   T = {campaign: cid0, notion: camp(cid0).notion || "", batch: batchDefault(), refs: [newRef(1)], folder: "", clips: [], folders: [], loading: "", err: ""};
   drawTicket();
 }
+// ---------- edit a ticket after it was made ----------
+function openTicketEdit(tid) {
+  const t = tickets[tid]; if (!t) { toast("This ticket can't be found"); return; }
+  const used = new Set(live().filter(v => v.ticketId === tid).map(v => v.hookClip));
+  const cp = x => JSON.parse(JSON.stringify(x || []));
+  T = {editing: tid, campaign: t.campaign, notion: t.notion || "", batch: t.batch || "", folder: t.folder || "",
+    refs: cp(t.refs).map(r => ({...newRef(1), ...r, save: false, open: true})),
+    clips: cp(t.clips).map(c => ({...c, up: 1, locked: used.has(c.id)})),
+    folders: cp(t.folders).map(F => ({...F, files: F.files.map(c => ({...c, up: 1}))})), loading: "", err: ""};
+  drawTicket();
+}
+function ticketDiff(a, b) {
+  const ch = [], J = x => JSON.stringify(x ?? "");
+  if ((a.batch || "") !== (b.batch || "")) ch.push("batch");
+  if ((a.notion || "") !== (b.notion || "")) ch.push("Notion link");
+  const lab = Object.fromEntries(ASK.map(([k, l]) => [k, l.toLowerCase()]));
+  (b.refs || []).forEach((r, i) => {
+    const o = (a.refs || [])[i] || {};
+    if ((o.link || "") !== (r.link || "") || (o.asset || "") !== (r.asset || "")) ch.push("reference");
+    Object.keys(r.a || {}).forEach(k => { if (J((o.a || {})[k]) !== J(r.a[k])) ch.push(lab[k] || k); });
+    if (J(o.types) !== J(r.types)) ch.push("video type");
+    [["hookText", "text hook"], ["spell", "spelling"], ["extra", "extra notes"], ["notion", "Notion page"]].forEach(([k, l]) => { if ((o[k] || "") !== (r[k] || "")) ch.push(l); });
+  });
+  const ids = x => new Set((x || []).map(c => c.id));
+  const oc = ids(a.clips), nc = ids(b.clips);
+  const add = [...nc].filter(x => !oc.has(x)).length, rem = [...oc].filter(x => !nc.has(x)).length;
+  if (add) ch.push(add === 1 ? "1 new clip" : add + " new clips");
+  if (rem) ch.push(rem === 1 ? "1 clip removed" : rem + " clips removed");
+  const fa = (b.folders || []).length - (a.folders || []).length;
+  if (fa > 0) ch.push(fa === 1 ? "1 new folder" : fa + " new folders"); else if (fa < 0) ch.push("folder removed");
+  else if (J((a.folders || []).map(F => F.files.length)) !== J((b.folders || []).map(F => F.files.length))) ch.push("folder files");
+  return [...new Set(ch)];
+}
+async function tSaveEdit() {
+  const tid = T.editing, old = tickets[tid]; if (!old) return;
+  const busy = T.clips.filter(c => c.up < 1 && !c.err).length + (T.folders || []).reduce((a, F) => a + F.files.filter(c => c.up < 1 && !c.err).length, 0);
+  if (busy) { toast(`Wait until ${busy === 1 ? "the upload has" : "all " + busy + " uploads have"} finished`); return; }
+  if (T.clips.some(c => !c.tag)) { toast("Tag your new clips first"); return; }
+  const refs = T.refs.map((r, ri) => {
+    const mine = T.clips.filter(c => c.ref === ri && c.tag && !["hook", "hookdemo", "skip"].includes(c.tag)).map(({id, name, url, tag}) => ({id, name, url, tag}));
+    const have = new Set(mine.map(c => c.id));
+    const {open, save, uploading, ...rest} = r;
+    // keep saved clips that came from a format; clips that were in the ticket only stay if they're still there
+    return {...rest, savedClips: mine.concat((r.savedClips || []).filter(c => !have.has(c.id) && !(old.clips || []).some(x => x.id === c.id)))};
+  });
+  const clips = T.clips.map(({locked, up, err, ...c}) => c);
+  const folders = (T.folders || []).map(F => ({id: F.id, name: F.name, ref: F.ref, files: F.files.filter(c => c.url).map(({name, url, size, mime}) => ({name, url, size: size || 0, mime: mime || ""}))}));
+  const next = {...old, batch: T.batch, notion: safeUrl(T.notion), refs, clips, folders};
+  const changed = ticketDiff(old, next);
+  if (!changed.length) { toast("Nothing changed"); return; }
+  try {
+    await db.doc("tickets/" + tid).update({batch: next.batch, notion: next.notion, refs, clips, folders, edited: new Date().toISOString()});
+    const now = new Date().toISOString();
+    for (const v of live().filter(v => v.ticketId === tid)) {
+      const r = refs[v.refIndex] || refs[0];
+      const patch = {batch: next.batch, ref: safeUrl(r.link), instrChanged: now,
+        history: [...(v.history || []), {at: now, by: "marcel", kind: "note", title: "📝 Marcel changed the instructions", text: changed.join(", ")}]};
+      await db.doc("videos/" + v.id).update(patch);
+    }
+    toast("Saved. Your editor sees the new instructions."); T = null; closePanel();
+  } catch (e) { toast("Couldn't save. Try again."); }
+}
 function tNeeds() {
   const n = [];
+  if (T.editing) {
+    const busy = T.clips.filter(c => c.up < 1 && !c.err).length + (T.folders || []).reduce((a, F) => a + F.files.filter(c => c.up < 1 && !c.err).length, 0);
+    if (busy) n.push(`${busy} ${busy === 1 ? "upload" : "uploads"} to finish`);
+    const untagged = T.clips.filter(c => !c.tag).length;
+    if (untagged) n.push(untagged === 1 ? "1 clip to tag" : `${untagged} clips to tag`);
+    return n;
+  }
   if (!T.campaign) n.push("a campaign");
   T.refs.forEach((r, i) => { if (!safeUrl(r.link) && !r.asset) n.push(`a reference video for ${r.name}`); });
   const hooks = T.clips.filter(c => c.tag === "hook" || c.tag === "hookdemo");
@@ -1604,9 +1694,9 @@ function drawTicketNow() {
     <label class="tq"><span>Notion page for this format (optional, if it has its own)</span><input class="tin2" type="url" data-ri="${ri}" data-f="notion" value="${esc(r.notion || "")}" placeholder="https://www.notion.so/…"></label>
     <label class="tq"><span>Anything else the editor should know</span><textarea class="tin2" rows="2" data-ri="${ri}" data-f="extra" placeholder="e.g. when I say “the app”, show the screenshot">${esc(r.extra)}</textarea></label>
     ${(r.savedClips || []).length ? `<div class="saved"><b>Saved clips (used again automatically)</b>${r.savedClips.map((c, k) => `<span class="schip">${esc((TAGS.find(t => t[0] === c.tag) || [, c.tag])[1])}: ${esc(c.name)} <button type="button" class="linkish" data-tsdel="${ri}|${k}" aria-label="Remove ${esc(c.name)}">remove</button></span>`).join("")}</div>` : ""}
-    <label class="check"><input type="checkbox" data-tsave="${ri}" ${r.save ? "checked" : ""}> ${r.fromFormat ? `Update “${esc(r.name)}” with these settings` : "Save as a format for next time"}</label>
+    ${T.editing ? "" : `<label class="check"><input type="checkbox" data-tsave="${ri}" ${r.save ? "checked" : ""}> ${r.fromFormat ? `Update “${esc(r.name)}” with these settings` : "Save as a format for next time"}</label>`}
   </section>`).join("");
-  const clipTag = (c, i) => `<div class="tclip"><button type="button" class="tcx" data-tclipdel="${i}" aria-label="Remove ${esc(c.name)}" title="Remove this clip">×</button><a class="thumb" href="${esc(safeUrl(c.url) || "#")}" data-play="${esc(safeUrl(c.url) || "")}" data-pname="${esc(c.name)}" target="_blank" rel="noopener" aria-label="Watch ${esc(c.name)}">${c.up >= 1 || c.key ? frame(safeUrl(c.url), c.mime) : ""}<svg class="play" width="20" height="20" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>
+  const clipTag = (c, i) => `<div class="tclip">${c.locked ? "" : `<button type="button" class="tcx" data-tclipdel="${i}" aria-label="Remove ${esc(c.name)}" title="Remove this clip">×</button>`}<a class="thumb" href="${esc(safeUrl(c.url) || "#")}" data-play="${esc(safeUrl(c.url) || "")}" data-pname="${esc(c.name)}" target="_blank" rel="noopener" aria-label="Watch ${esc(c.name)}">${c.up >= 1 || c.key ? frame(safeUrl(c.url), c.mime) : ""}<svg class="play" width="20" height="20" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 L8.5 5 L3 8.5 Z" fill="#fff"></path></svg></a>
       <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1"><span class="cname">#${i + 1} ${esc(c.name)}</span>
       ${c.up < 1 ? `<span class="prog"><i data-clipprog="${esc(c.id)}" style="width:${Math.round((c.up || 0) * 100)}%"></i></span>` : ""}${c.err ? `<span class="tneed">${esc(c.err)} <button type="button" class="linkish" data-retry="${i}">Try again</button></span>` : ""}
       <select class="tsel tag" data-ci="${i}" data-k="tag"><option value="">Tag this clip…</option>${TAGS.map(([v, l, d]) => `<option value="${v}" ${c.tag === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
@@ -1614,8 +1704,9 @@ function drawTicketNow() {
   const needs = tNeeds(), n = tCount();
   $("#veil").className = "veil mid";
   $("#veil").innerHTML = `<div class="panel center tpanel" role="dialog" aria-modal="true" aria-label="New editing ticket">
-    <div class="ph"><h3>New editing ticket</h3><button type="button" class="x" data-close aria-label="Close">×</button></div>
-    <div class="tkind" role="group" aria-label="What do you need"><button type="button" aria-pressed="true">🎬 Videos from my footage</button><button type="button" data-mode="demo" aria-pressed="false">📱 A demo the editor makes (or fixes)</button></div>
+    <div class="ph"><h3>${T.editing ? "Edit ticket" : "New editing ticket"}</h3><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    ${T.editing ? `<p class="hint" style="margin:0">Change anything below and press Save changes. All ${live().filter(v => v.ticketId === T.editing).length} videos of this ticket get the new instructions, and your editor sees what changed.</p>` : ""}
+    <div class="tkind" ${T.editing ? "hidden" : ""} role="group" aria-label="What do you need"><button type="button" aria-pressed="true">🎬 Videos from my footage</button><button type="button" data-mode="demo" aria-pressed="false">📱 A demo the editor makes (or fixes)</button></div>
     <div class="trow">
       <label class="tq"><span>Campaign</span><select class="tsel" data-k="campaign">${camps.map(c => `<option value="${esc(c.id)}" ${c.id === T.campaign ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
       <label class="tq"><span>Batch</span><input class="tin2" data-f="batch" value="${esc(T.batch)}"></label>
@@ -1636,7 +1727,7 @@ function drawTicketNow() {
         <details ${F.open ? "open" : ""} data-tfopen="${fi}"><summary>Show the files</summary><ul class="flist">${F.files.map(c => `<li>${esc(c.name)} <span class="hint">${kb(c.size || 0)}</span>${c.err ? ` <span class="tneed">failed</span>` : ""}</li>`).join("")}</ul></details></div>`; }).join("")}</div>` : ""}
     ${T.clips.length ? `<div class="tclips">${T.clips.map(clipTag).join("")}</div>` : `<p class="hint">Each Hook becomes its own video.${T.refs.some(r => (r.savedClips || []).length) ? " Saved demo and CTA clips are added for you, so new clips start as Hook." : ""}</p>`}
     <div class="tfoot"><span class="${needs.length ? "tneed" : "hint"}">${needs.length ? "Still needs: " + esc(needs.join(", ")) : "Ready"}</span>
-      <button type="button" class="bgo" data-tcreate ${needs.length ? "disabled" : ""}>Create ticket · ${n} ${n === 1 ? "video" : "videos"}</button></div>
+      ${T.editing ? `<button type="button" class="bgo" data-tsaveedit ${needs.length ? "disabled" : ""}>Save changes</button>` : `<button type="button" class="bgo" data-tcreate ${needs.length ? "disabled" : ""}>Create ticket · ${n} ${n === 1 ? "video" : "videos"}</button>`}</div>
   </div>`;
   $("#veil").hidden = false;
 }
@@ -2092,6 +2183,8 @@ document.addEventListener("click", async e => {
   if (t.dataset.tsdel) { const [ri, k] = t.dataset.tsdel.split("|").map(Number); T.refs[ri].savedClips.splice(k, 1); drawTicket(); }
   if (t.dataset.tfdel) { const f = formats[t.dataset.tfdel]; if (f && confirm(`Delete the saved format “${f.name}”? Videos already made keep their instructions.`)) db.doc("formats/" + t.dataset.tfdel).delete().catch(() => toast("Couldn't delete. Try again.")); }
   if (t.dataset.tcreate !== undefined) tCreate();
+  if (t.dataset.tsaveedit !== undefined) tSaveEdit();
+  if (t.dataset.tedit) { openTicketEdit(t.dataset.tedit); return; }
   if (t.dataset.role) { viewAsEditor = t.dataset.role === "editor"; closePanel(); }
   if (t.id === "openAll") { showAll = true; render(); }
   if (t.id === "backSimple") { showAll = false; render(); }
