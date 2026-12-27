@@ -121,11 +121,28 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .hibox .prog{width:80%}.hicl{gap:6px}.hibtn{margin-left:auto;flex:none}
 .vthumb{width:100%;height:100%;object-fit:cover;display:block;background:#111}.vthumb:not([src]){visibility:hidden}
 .tkind{display:flex;gap:6px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}.tkind button{flex:1;border:0;border-radius:10px;padding:11px 12px;font:inherit;font-weight:700;font-size:15px;background:transparent;color:var(--mid);cursor:pointer}.tkind button[aria-pressed=true]{background:#0b0d10;color:#c8ff2e}:root[data-look=night] .tkind button[aria-pressed=true]{background:linear-gradient(135deg,#4de8ff,#2f7bff);color:#041018}.tkind button:hover{color:var(--ink)}
-.libpanel{width:min(1000px,96vw)!important}.libtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.libtop .chips{flex:1}.libform{gap:10px}
-.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.libcard{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);display:flex;flex-direction:column}
+.libpanel{width:min(780px,96vw)!important}.libtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.libtop .chips{flex:1}.libform{gap:10px}
+.libgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.libpanel .ph{display:flex;align-items:center;gap:10px}.libpanel .ph h2{flex:1}
+.libaddbtn{border:0;border-radius:999px;padding:9px 16px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;background:linear-gradient(120deg,#4de8ff,#3b82f6);color:#04121c}
+.libtabs{flex:none;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 0 4px;-webkit-overflow-scrolling:touch}.libtabs::-webkit-scrollbar{display:none}
+.libtabs button{flex:0 0 auto;border:0;background:none;color:var(--mid);font:inherit;font-weight:500;font-size:15px;padding:8px 14px;border-radius:10px;cursor:pointer;white-space:nowrap}
+.libtabs button small{font-size:11px;font-weight:700;margin-left:5px;opacity:.7}
+.libtabs button:hover{color:var(--ink);background:var(--soft)}
+.libtabs button[aria-current]{background:#0b0d10;color:#c8ff2e}:root[data-look=night] .libtabs button[aria-current]{background:rgba(77,232,255,.12);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(77,232,255,.35)}
+.veil .panel.libpanel.center{width:min(780px,96vw);max-width:96vw}.libprev{aspect-ratio:3/4!important}.libb b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}.libdate{font-size:12px}
+@media (max-width:700px){
+  .libgrid{gap:8px}.libb{padding:8px;gap:4px}.libb b{font-size:13px}.libdate{font-size:11px}
+  .libprev{aspect-ratio:9/16!important}
+  .libact{gap:4px;flex-wrap:nowrap}.libact .lbl{display:none}html .libact>*{padding:5px 0!important;font-size:13px;flex:1 1 0!important;text-align:center;min-width:0!important;width:auto!important}
+  .libdate{white-space:nowrap}
+  .libtabs button{font-size:14px;padding:7px 11px}
+  html .libc,html .libv{font-size:9px;padding:2px 6px;top:5px;max-width:calc(100% - 44px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.libc{left:5px}.libv{right:5px}
+  .libb details{font-size:12px}
+}.libcard{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);display:flex;flex-direction:column}
 .libprev{position:relative;display:block;aspect-ratio:3/4;background:#111}.libprev .vthumb{width:100%;height:100%;object-fit:cover}
 .libc,.libv{position:absolute;top:8px;font-size:11px;font-weight:700;border-radius:999px;padding:3px 8px;background:rgba(255,255,255,.9);color:#111}.libc{left:8px}.libv{right:8px}.libv.busy{background:#fbbf24}
-.libb{padding:10px 12px;display:flex;flex-direction:column;gap:6px}.libact{display:flex;gap:6px;flex-wrap:wrap}.libact .ghost{font-size:12px;padding:6px 9px;text-decoration:none}
+.libb{padding:10px 12px;display:flex;flex-direction:column;gap:6px}.libact{display:flex;gap:6px;flex-wrap:nowrap}.libact>*{flex:1;text-align:center;white-space:nowrap}.libact>[data-libret],.libact>[data-libnew]{flex:0 0 auto;padding-left:12px;padding-right:12px}.libact [data-libnew] .lbl{display:none}.libact .ghost{font-size:12px;padding:6px 9px;text-decoration:none}
 .prlist{display:flex;flex-direction:column;gap:8px}.prrow{position:relative;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .prrow .flag{position:static;flex:none}.prrow.on{border-color:var(--bad)}.prt{display:flex;flex-direction:column;min-width:0;flex:1}.prt span{font-size:13px;color:var(--mid)}
 .prd{font-size:13px;color:var(--mid);white-space:nowrap}.prd.hot{color:var(--bad);font-weight:700}
@@ -1058,9 +1075,8 @@ function drawLibrary() {
   const keep = LIB.adding ? {name: $("#libName")?.value || "", camp: $("#libCamp")?.value || LIB.cid || ""} : null;
   $("#veil").className = "veil mid";
   $("#veil").innerHTML = `<div class="panel center libpanel" role="dialog" aria-modal="true" aria-labelledby="libh">
-    <div class="ph"><h2 id="libh">Demos</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
-    <div class="libtop"><div class="chips">${[["", "All"], ...camps.map(c => [c.id, c.name])].map(([id, n]) => `<button type="button" class="chip" data-libcamp="${esc(id)}" aria-pressed="${LIB.cid === id}">${esc(n)}${id ? ` ${libOf(id).length}` : ""}</button>`).join("")}</div>
-      <button type="button" class="bopen sm" data-libadd>${LIB.adding ? "Cancel" : "+ Add a demo"}</button></div>
+    <div class="ph"><h2 id="libh">Demos</h2><button type="button" class="libaddbtn" data-libadd>${LIB.adding ? "Cancel" : "+ Add"}</button><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <nav class="libtabs" aria-label="Campaigns">${[["", "All"], ...camps.map(c => [c.id, c.name])].map(([id, n]) => `<button type="button" data-libcamp="${esc(id)}" ${LIB.cid === id ? 'aria-current="true"' : ""}>${esc(n)}${id && libOf(id).length ? `<small>${libOf(id).length}</small>` : ""}</button>`).join("")}</nav>
     ${LIB.adding ? `<div class="box libform">
       <label class="f">Name of the demo<input id="libName" type="text" placeholder="e.g. Spinner template" value="${esc(keep.name)}"></label>
       <label class="f">Campaign<select id="libCamp"><option value="">Choose…</option>${camps.map(c => `<option value="${esc(c.id)}" ${keep.camp === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
@@ -1069,9 +1085,9 @@ function drawLibrary() {
       <div class="fixfiles">${libAssets.map((f, i) => `<div class="ffrow"><span class="ffn">${esc(f.name)}</span>${f.url ? `<span class="ok">✓</span>` : f.err ? `<span class="tneed">failed</span>` : `<span class="prog"><i style="width:${Math.round((f.p || 0) * 100)}%"></i></span>`}<button type="button" class="tcx" data-libadel="${i}" aria-label="Remove ${esc(f.name)}">×</button></div>`).join("")}</div>
       <button type="button" class="bgo" data-libsave>Save to Demos</button></div>` : ""}
     <div class="libgrid">${list.length ? list.map(d => { const c = libCur(d), n = (d.versions || []).length, busy = d.pending && vids.some(v => v.id === d.pending && OPEN.concat("review").includes(v.status));
-      return `<div class="libcard"><a class="libprev" href="${esc(safeUrl(c.url) || "#")}" data-play="${esc(safeUrl(c.url) || "")}" data-pname="${esc(d.name)}" aria-label="Play ${esc(d.name)}">${safeUrl(c.url) ? frame(safeUrl(c.url), c.mime) : ""}<span class="libc">${esc(campName(d.campaign))}</span><span class="libv ${busy ? "busy" : ""}">${busy ? "being updated" : "v" + n}</span></a>
-        <div class="libb"><b>${esc(d.name)}</b><span class="hint">${d.source === "board" ? "Made on the board" : "Added by " + esc(d.by || "Marcel")} · ${new Date(d.updated || d.created).toLocaleDateString("en-GB", {day: "numeric", month: "short"})}</span>
-        <div class="libact"><a class="ghost" href="${esc(safeUrl(c.url))}?dl=1">↓ Download</a>${me.owner ? `<button type="button" class="ghost" data-libnew="${esc(d.id)}" title="Ask your editor for a new version" ${busy ? "disabled" : ""}>↻ New version</button><button type="button" class="ghost" data-libret="${esc(d.id)}" title="Retire this demo" aria-label="Retire ${esc(d.name)}">🗑</button>` : ""}</div>
+      return `<div class="libcard"><a class="libprev" href="${esc(safeUrl(c.url) || "#")}" data-play="${esc(safeUrl(c.url) || "")}" data-pname="${esc(d.name)}" aria-label="Play ${esc(d.name)}">${safeUrl(c.url) ? frame(safeUrl(c.url), c.mime) : ""}${LIB.cid ? "" : `<span class="libc">${esc(campName(d.campaign))}</span>`}<span class="libv ${busy ? "busy" : ""}">${busy ? "being updated" : "v" + n}</span></a>
+        <div class="libb"><b>${esc(d.name)}</b><span class="hint libdate">Added ${new Date(d.created || d.updated).toLocaleDateString("en-GB", {day: "numeric", month: "short"})}${d.source === "board" ? " · from the board" : ""}</span>
+        <div class="libact"><a class="ghost" href="${esc(safeUrl(c.url))}?dl=1" title="Download" aria-label="Download ${esc(d.name)}">↓<span class="lbl"> Download</span></a>${me.owner ? `<button type="button" class="ghost" data-libnew="${esc(d.id)}" title="Ask your editor for a new version" aria-label="New version of ${esc(d.name)}" ${busy ? "disabled" : ""}>↻<span class="lbl"> New version</span></button><button type="button" class="ghost" data-libret="${esc(d.id)}" title="Retire this demo" aria-label="Retire ${esc(d.name)}">🗑</button>` : ""}</div>
         ${n > 1 || (d.assets || []).length ? `<details><summary>${[n > 1 ? `${n - 1} earlier ${n === 2 ? "version" : "versions"}` : "", (d.assets || []).length ? `${d.assets.length} source ${d.assets.length === 1 ? "file" : "files"}` : ""].filter(Boolean).join(" · ")}</summary><ul class="flist">
           ${(d.versions || []).slice(0, -1).reverse().map((x, i) => `<li><a href="${esc(safeUrl(x.url))}" data-play="${esc(safeUrl(x.url))}" data-pname="${esc(d.name)} v${n - 1 - i}">v${n - 1 - i}</a> <span class="hint">${new Date(x.at).toLocaleDateString("en-GB", {day: "numeric", month: "short"})}</span></li>`).join("")}
           ${(d.assets || []).map(a => `<li><a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.name)}</a></li>`).join("")}</ul></details>` : ""}</div></div>`; }).join("")
