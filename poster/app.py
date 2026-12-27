@@ -176,8 +176,21 @@ def stories_runway(camps, today):
         covered = 0
         while (today + engine.dt.timedelta(days=covered)).isoformat() in days:
             covered += 1
+        # month view like the iPhone calendar: this month (Monday-first weeks), plus the next weeks if the month is ending
+        alld = {st["date"] for st in mine if st.get("status") != "draft" and st.get("date")}
+        first = min(alld) if alld else today.isoformat()
+        start = today.replace(day=1)
+        start -= engine.dt.timedelta(days=start.weekday())
+        weeks = 6 if (today - start).days < 28 else 7
+        month = []
+        for i in range(weeks * 7):
+            d = start + engine.dt.timedelta(days=i)
+            iso = d.isoformat()
+            st = "y" if iso in alld else ("" if iso < first or iso > (today + engine.dt.timedelta(days=13)).isoformat() else "n")
+            month.append([iso, d.day, st, d.month == today.month])
         out.append({"id": c["id"], "name": c["name"], "covered": covered, "gap": (today + engine.dt.timedelta(days=covered)).isoformat(),
-                    "days": [[d, d in days] for d in strip], "drafts": drafts, "planned": len(days)})
+                    "days": [[d, d in days] for d in strip], "drafts": drafts, "planned": len(days), "month": month,
+                    "month_name": today.strftime("%B")})
     return out
 
 
