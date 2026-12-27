@@ -218,6 +218,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .pbar a{padding:7px 12px;border-radius:9px;color:var(--mid);text-decoration:none;font-weight:500}
 .pbar a:hover{color:var(--ink);background:rgba(127,127,127,.12)}
 .pbar a[aria-current]{color:var(--ink);background:rgba(127,127,127,.12)}
+.pushbanner{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:16px;background:var(--soft);font-weight:600}.pushbanner[hidden]{display:none}.pushbanner .go{padding:9px 16px;border-radius:999px;white-space:nowrap}
 /* phone: the page links become one row you can swipe, buttons stay small and on one line */
 @media (max-width: 700px){
   .pbar{flex-wrap:wrap;gap:8px 8px!important;padding:10px 12px 8px!important;padding-top:max(10px,env(safe-area-inset-top))!important}
@@ -238,6 +239,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
   </span>
 </nav>
 <main>
+  <div class="pushbanner" id="pushBanner" hidden><span>🔔 Get a notification when your editor sends videos</span><button type="button" class="go" id="pushBannerBtn">Turn on</button></div>
   <div class="top">
     <h1 class="turn" id="turn">Your turn</h1>
     <div class="sw" id="sw" role="group" aria-label="Test as" hidden><button type="button" data-role="me" aria-pressed="true">Me</button><button type="button" data-role="editor" aria-pressed="false">Editor</button></div>
@@ -538,7 +540,7 @@ async function shareLink(l) {
 }
 function render() {
   const R = reviewer();
-  $("#sw").hidden = !me.owner; $("#prBtn").hidden = !me.owner; $("#fbBtn").hidden = me.owner;
+  $("#sw").hidden = !me.owner; $("#prBtn").hidden = !me.owner; maybePushBanner(); $("#fbBtn").hidden = me.owner;
   $("#posterLinks").hidden = !me.owner;
   $("#pbar b").textContent = me.owner ? "Poster" : "Edit board";
   if (!me.owner) $("#pbar .brand").removeAttribute("href");
@@ -1332,6 +1334,40 @@ window.__login = () => {
 };
 window.__offline = off => { const el = document.getElementById("status"); if (el) { el.hidden = !off; el.textContent = off ? "No connection to the board right now. Changes will show again when it's back." : ""; } };
 
+// ---------- push notifications on this device ----------
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+function pushHelp() {
+  if (isIOS && !standalone) return "On iPhone, notifications only work from the app on your home screen: tap Share → Add to Home Screen, open the board from that icon, then come back here.";
+  if (!pushOk()) return "This browser can't show notifications. Use Safari (iPhone, from the home screen icon) or Chrome.";
+  if (Notification.permission === "denied") return "Notifications are blocked for the board. Allow them in your phone's settings (Settings → Notifications → Edit board), then come back here.";
+  return "You get a notification the moment your editor sends videos for review, even when the board is closed.";
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+function b64ToBytes(b64) { const s = atob((b64 + "=".repeat((4 - b64.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, c => c.charCodeAt(0)); }
+async function enablePush() {
+  if (!pushOk()) { toast(pushHelp()); return false; }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") { toast("Notifications weren't allowed"); return false; }
+  const reg = await navigator.serviceWorker.ready;
+  const { key } = await (await fetch("/api/push/key")).json();
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+  const r = await fetch("/api/push/subscribe", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({sub: sub.toJSON()})});
+  if (!r.ok) { toast("Couldn't turn it on. Try again."); return false; }
+  try { localStorage.setItem("pushOn", "1"); } catch (e) {}
+  toast("Notifications are on. A test one is on its way.");
+  $("#pushBanner") && ($("#pushBanner").hidden = true);
+  return true;
+}
+// on the phone app: a one-tap prompt until notifications are on
+function maybePushBanner() {
+  const el = $("#pushBanner"); if (!el || !me || !me.owner) return;
+  let on = false; try { on = localStorage.getItem("pushOn") === "1"; } catch (e) {}
+  el.hidden = !(standalone && pushOk() && Notification.permission !== "denied" && !(on && Notification.permission === "granted"));
+}
+
 // ---------- logins for editors (Marcel only) ----------
 async function openPeople() {
   const list = await (await fetch("/api/users")).json().catch(() => []);
@@ -1348,6 +1384,9 @@ async function openPeople() {
     <label class="f">Password (at least 8 characters, send it to them yourself)<input id="pPass" class="bigin" type="text" value="${esc(Math.random().toString(36).slice(2, 7) + "-" + Math.random().toString(36).slice(2, 7))}"></label>
     <button type="button" class="go" id="pAdd">Add editor</button>
     <p class="hint">Editors only see the board: their videos, your instructions and notes. They can't make tickets, change campaigns or see logins.</p>
+    <b>📱 Notifications on this phone or computer</b>
+    <p class="hint" style="margin:0" id="pushInfo">${pushHelp()}</p>
+    ${pushOk() ? `<div class="two"><button type="button" class="go" id="pushOn">🔔 Turn on notifications here</button><button type="button" class="ghost" id="pushTest">Send a test</button></div>` : ""}
     <b>🔔 Get a message when your editor sends something</b>
     <p class="hint" style="margin:0">Paste a Discord webhook link here (in Discord: your channel → ⚙️ Edit channel → Integrations → Webhooks → New webhook → Copy webhook URL). You'll get one message per hand-in, with the link to the board.</p>
     <label class="f">Discord webhook link<input id="nDiscord" class="bigin" type="url" autocomplete="off" placeholder="${nset ? "Saved. Paste a new link to change it" : "https://discord.com/api/webhooks/…"}"></label>
@@ -1357,6 +1396,8 @@ async function openPeople() {
 document.addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.id === "peopleBtn") openPeople();
+  if (t.id === "pushOn" || t.id === "pushBannerBtn") { t.disabled = true; try { await enablePush(); } finally { t.disabled = false; } }
+  if (t.id === "pushTest") { const r = await fetch("/api/push/test", {method: "POST"}); const j = await r.json().catch(() => ({})); toast(j.sent ? "Sent. Check your notifications." : "No device has notifications on yet. Turn them on first."); }
   if (t.id === "nSave" || t.id === "nOff") {
     const url = t.id === "nOff" ? "" : $("#nDiscord").value.trim();
     if (t.id === "nSave" && !url) { toast("Paste the webhook link first"); return; }

@@ -169,6 +169,58 @@ async function notifyCfg() {
   const r = (await (await db()).query("SELECT data FROM docs WHERE coll = 'private' AND id = 'notify'")).rows[0];
   return r ? JSON.parse(r.data) : {};
 }
+// ---------- phone push notifications (web push, works for the board added to the home screen) ----------
+const webpush = require("web-push");
+async function privDoc(id) {
+  const r = (await (await db()).query("SELECT data FROM docs WHERE coll = 'private' AND id = $1", [id])).rows[0];
+  return r ? JSON.parse(r.data) : null;
+}
+async function putPriv(id, obj) {
+  const p = await db(), json = JSON.stringify(obj);
+  const cur = (await p.query("SELECT 1 FROM docs WHERE coll = 'private' AND id = $1", [id])).rows[0];
+  if (cur) await p.query("UPDATE docs SET data = $1 WHERE coll = 'private' AND id = $2", [json, id]);
+  else await p.query("INSERT INTO docs (coll, id, data, rev, deleted) VALUES ('private', $1, $2, 0, FALSE)", [id, json]);
+}
+let VAPID = null;
+async function vapid() {
+  if (VAPID) return VAPID;
+  let k = await privDoc("vapid");
+  if (!k) { k = webpush.generateVAPIDKeys(); await putPriv("vapid", k); }
+  webpush.setVapidDetails("mailto:noreply@edit-board.app", k.publicKey, k.privateKey);
+  return (VAPID = k);
+}
+async function sendPush(title, body, url) {
+  await vapid();
+  const subs = ((await privDoc("pushsubs")) || {}).list || [];
+  if (!subs.length) return 0;
+  const keep = [];
+  let sent = 0;
+  for (const sub of subs) {
+    try { await webpush.sendNotification(sub, JSON.stringify({ title, body, url: url || "/" }), { TTL: 86400, urgency: "high" }); keep.push(sub); sent++; }
+    catch (e) { if (![404, 410].includes(e.statusCode)) keep.push(sub); else console.log("push: dropped an old phone"); }
+  }
+  if (keep.length !== subs.length) await putPriv("pushsubs", { list: keep });
+  return sent;
+}
+app.get("/api/push/key", need("owner"), async (req, res) => res.json({ key: (await vapid()).publicKey }));
+app.post("/api/push/subscribe", need("owner"), async (req, res) => {
+  const sub = (req.body || {}).sub;
+  if (!sub || typeof sub.endpoint !== "string" || !/^https:\/\//.test(sub.endpoint) || !sub.keys) return res.status(400).json({ error: "bad subscription" });
+  const list = (((await privDoc("pushsubs")) || {}).list || []).filter(x => x.endpoint !== sub.endpoint);
+  list.push({ endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh || ""), auth: String(sub.keys.auth || "") } });
+  await putPriv("pushsubs", { list: list.slice(-10) });
+  try { await sendPush("Edit board", "✅ Notifications are on. You'll get one when your editor sends videos.", "/"); } catch (e) {}
+  res.json({ ok: true });
+});
+app.post("/api/push/test", need("owner"), async (req, res) => {
+  try { res.json({ sent: await sendPush("🎬 Test: Gabriel sent 3 videos", "This is what it looks like · Tap to open the board", "/") }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post("/api/push/off", need("owner"), async (req, res) => {
+  const ep = String((req.body || {}).endpoint || "");
+  const list = (((await privDoc("pushsubs")) || {}).list || []).filter(x => x.endpoint !== ep);
+  await putPriv("pushsubs", { list }); res.json({ ok: true });
+});
 async function sendDiscord(url, content) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: content.slice(0, 1900), allowed_mentions: { parse: [] } }) });
   if (!r.ok) throw new Error("Discord said " + r.status);
@@ -183,7 +235,7 @@ async function flushNotify() {
   const evs = NQ.splice(0); nFirst = 0;
   if (!evs.length) return;
   try {
-    const cfg = await notifyCfg(); if (!cfg.discord) return;
+    const cfg = await notifyCfg();
     const lines = [];
     const hand = evs.filter(e => e.kind === "review");
     if (hand.length) {
@@ -194,8 +246,13 @@ async function flushNotify() {
       Object.entries(groups).forEach(([k, n]) => lines.push(`• ${k}${n > 1 ? ` (${n})` : ""}`));
     }
     evs.filter(e => e.kind === "feedback").forEach(e => lines.push(`💬 **${e.by}** left ${e.bug ? "a bug" : "an idea"}: ${e.text.slice(0, 200)}`));
+    // phone: one short notification
+    const fb = evs.filter(e => e.kind === "feedback");
+    const pTitle = hand.length ? `🎬 ${[...new Set(hand.map(e => e.by))].join(" & ")} sent ${hand.length === 1 ? "a video" : hand.length + " videos"}` : `💬 ${fb[0].by} wrote to you`;
+    const pBody = hand.length ? [...new Set(hand.map(e => e.group || e.name))].join(", ").slice(0, 150) + " · Tap to review" : fb[0].text.slice(0, 150);
+    try { await sendPush(pTitle, pBody, "/"); } catch (e) { console.error("push failed:", e.message); }
     if (APP_URL) lines.push(APP_URL);
-    await sendDiscord(cfg.discord, lines.join("\n"));
+    if (cfg.discord) await sendDiscord(cfg.discord, lines.join("\n"));
   } catch (e) { console.error("notify failed:", e.message); }
 }
 app.get("/api/notify", need("owner"), async (req, res) => { const c = await notifyCfg(); res.json({ discord: c.discord ? "set" : "" }); });
