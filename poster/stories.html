@@ -110,6 +110,20 @@ h2 { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--mid); text
   </button>
 </div></header>
 
+<style>
+.scal { border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; margin: 14px 0; max-width: 420px; }
+.scalhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 8px; }
+.scalhead small { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--mid); font-weight: 600; }
+.scalhead b { font-size: 24px; } .scalhead b.bad { color: #ef4444; }
+.sleg { font-size: 13px; color: var(--mid); display: inline-flex; align-items: center; gap: 6px; } .sleg i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; } .sleg i.y { background: #22c55e; } .sleg i.n { background: #ef4444; margin-left: 6px; }
+.mcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 9px 2px; text-align: center; }
+.mcal .mhd { grid-column: 1 / -1; text-align: left; font-weight: 700; font-size: 15px; }
+.mcal .wd { font-size: 12px; font-weight: 600; color: var(--mid); }
+.mcal .md { position: relative; justify-self: center; width: 32px; height: 32px; line-height: 32px; border-radius: 50%; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mcal .md.y { background: #22c55e; color: #04140a; } .mcal .md.n { background: #ef4444; color: #fff; }
+.mcal .md.today { box-shadow: 0 0 0 2px var(--ink); }
+.mcal .mo { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); font-size: 9px; line-height: 1; font-weight: 700; color: var(--mid); }
+</style>
 <main>
   <div class="head">
     <h1 id="title">Stories</h1>
@@ -123,6 +137,7 @@ h2 { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--mid); text
 
   <div class="proofrow"><button type="button" class="btn" id="proofBtn">🔗 Send proof to your campaign manager</button><span class="note" id="proofMsg">One link with your stories of the last 14 days and what's coming up.</span></div>
   <div id="due"></div>
+  <section class="scal" id="scal" aria-label="Which days have a story"></section>
 
   <div class="drop" id="drop">
     <b>Drag story videos or pictures here</b>
@@ -184,7 +199,30 @@ function media(st, cls = "thumb") {
                   : `<video class="${cls}" src="/story-media/${st.id}" muted playsinline preload="metadata" onmouseenter="this.play()" onmouseleave="this.pause()"></video>`;
 }
 
+// month view: green = a story that day (posted or scheduled), red = none
+function renderCal() {
+  const pad = n => String(n).padStart(2, "0"), iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const days = new Set((D.story_days || []).concat(D.stories.filter(x => x.status !== "draft" && x.date).map(x => x.date)));
+  const now = new Date(), today = iso(now);
+  const first = [...days].sort()[0] || today;
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) - 7);
+  const cells = [];
+  let next = "";
+  for (let i = 0; i < 35; i++) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), k = iso(d);
+    const st = days.has(k) ? "y" : (k < first ? "" : "n");
+    if (!next && k >= today && st !== "y") next = k;
+    cells.push(`<span class="md ${st}${k === today ? " today" : ""}" title="${d.toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"})}: ${st === "y" ? (k < today ? "story posted" : "story scheduled") : st === "n" ? "no story" : ""}">${d.getDate() === 1 ? `<small class="mo">${d.toLocaleDateString("en-GB", {month: "short"})}</small>` : ""}${d.getDate()}</span>`);
+  }
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 34);
+  const mname = d => d.toLocaleDateString("en-GB", {month: "long"});
+  const nextTxt = !next ? "" : next === today ? "Today" : next === iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)) ? "Tomorrow" : new Date(next + "T12:00").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
+  $("#scal").innerHTML = `<div class="scalhead"><div><small>Next day without a story</small><b class="${next === today ? "bad" : ""}">${esc(nextTxt || "—")}</b></div>
+      <span class="sleg"><i class="y"></i>story <i class="n"></i>no story</span></div>
+    <div class="mcal"><div class="mhd">${esc(start.getMonth() === end.getMonth() ? mname(start) : mname(start) + " – " + mname(end))}</div>${["M", "T", "W", "T", "F", "S", "S"].map(x => `<span class="wd">${x}</span>`).join("")}${cells.join("")}</div>`;
+}
 function render() {
+  renderCal();
   const drafts = D.stories.filter(s => s.status === "draft");
   const sched = D.stories.filter(s => s.status !== "draft");
   const due = D.stories.filter(s => s.due);

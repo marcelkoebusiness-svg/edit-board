@@ -267,6 +267,7 @@ def view(cid):
         out.append(st)
     out.sort(key=lambda x: (x["status"] != "draft", x["date"], x["time"]))
     return {"stories": out, "groups": groups_of(cid), "today": now.date().isoformat(),
+            "story_days": sorted({st["date"] for st in load() if st.get("campaign") == cid and st.get("status") != "draft" and st.get("date")}),
             "now": now.strftime("%H:%M")}
 
 
