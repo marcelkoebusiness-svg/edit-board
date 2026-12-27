@@ -197,6 +197,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
 .fpick video,.fpick img,.fph{width:100%;height:90px;border-radius:10px;background:#1e293b;object-fit:cover;display:flex;align-items:center;justify-content:center;color:#fff;font-size:34px;font-weight:700}
 .fname{font-weight:700;font-size:16px}.fmeta{font-size:12px;color:var(--mid);min-height:1em}
 .fplay{position:absolute;left:16px;top:66px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.72);color:#fff;font-size:12px;line-height:30px;padding:0 0 0 2px;cursor:pointer;z-index:2}.fplay:hover{background:#000;transform:scale(1.08)}
+.fhovtag{position:absolute;z-index:2;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:600;padding:3px 7px;border-radius:6px;pointer-events:none}
 .fhov{position:absolute;object-fit:cover;border-radius:10px;pointer-events:none;background:#000;z-index:1}
 .fdel{z-index:2;position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.7);color:#fff;border-radius:999px;padding:5px 10px;font:600 12px/1 inherit;cursor:pointer}.fdel:hover{background:#c0262d}
 .saved{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.saved b{width:100%}
@@ -1550,6 +1551,15 @@ function fmtThumb(id, f) {
   const sc = (f.clips || []).find(c => safeUrl(c.url));
   return sc ? new URL(sc.url, location.origin).href : "";
 }
+function fmtPreview(id, f) {
+  const r = f.ref || {};
+  if (r.asset) return {src: location.origin + "/_blob/" + r.asset, what: "reference"};
+  const made = vids.filter(v => v.campaign === f.campaign && v.format === f.name && safeUrl(v.link))
+    .sort((a, b) => String(b.sentAt || b.created || "").localeCompare(String(a.sentAt || a.created || "")))[0];
+  if (made) return {src: new URL(made.link, location.origin).href, what: "your edit"};
+  const t = fmtThumb(id, f);
+  return t ? {src: t, what: "your clip"} : null;
+}
 const fmtRefSrc = f => { const r = f.ref || {}; return r.asset ? location.origin + "/_blob/" + r.asset : safeUrl(r.link); };
 // hover a saved format: its reference plays (muted, first 5 seconds) right in the picture
 let fHover = null;
@@ -1564,17 +1574,19 @@ document.addEventListener("mouseover", e => {
   const r = box.getBoundingClientRect(), cr = card.getBoundingClientRect();
   Object.assign(v.style, {left: (r.left - cr.left) + "px", top: (r.top - cr.top) + "px", width: r.width + "px", height: r.height + "px"});
   card.append(v); v.play().catch(() => {});
+  if (card.dataset.fwhat && card.dataset.fwhat !== "reference") { const tag = document.createElement("span"); tag.className = "fhovtag"; tag.textContent = card.dataset.fwhat; Object.assign(tag.style, {left: (r.left - cr.left + 6) + "px", top: (r.top - cr.top + 6) + "px"}); card.append(tag); }
 });
 document.addEventListener("mouseout", e => { if (fHover && !(e.relatedTarget && fHover.contains(e.relatedTarget))) stopFHover(); });
-function stopFHover() { if (!fHover) return; fHover.querySelectorAll("video.fhov").forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); }); fHover = null; }
+function stopFHover() { if (!fHover) return; fHover.querySelectorAll(".fhovtag").forEach(x => x.remove()); fHover.querySelectorAll("video.fhov").forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); }); fHover = null; }
 function formatsBar() {
   const list = Object.entries(formats).filter(([, f]) => f.campaign === T.campaign).sort((a, b) => String(b[1].used || "").localeCompare(String(a[1].used || "")));
   if (!list.length) return `<p class="hint">Tip: give the reference a name (like “Spinner”). It's saved, so next time you just tap it.</p>`;
   const inUse = new Set(T.refs.map(r => r.fromFormat));
   return `<b>Your saved formats</b><div class="fbar">${list.map(([id, f]) => {
-    const r = f.ref || {}, tu = fmtThumb(id, f), thumb = tu ? `<img class="vthumb" data-thumb="${esc(tu)}" alt="">` : `<span class="fph">${esc((f.name || "?").slice(0, 1).toUpperCase())}</span>`;
+    const pv0 = fmtPreview(id, f), r = f.ref || {}, tu = pv0 ? pv0.src : "", thumb = tu ? `<img class="vthumb" data-thumb="${esc(tu)}" alt="">` : `<span class="fph">${esc((f.name || "?").slice(0, 1).toUpperCase())}</span>`;
     const clips = (f.clips || []).map(c => (TAGS.find(t => t[0] === c.tag) || [, c.tag])[1]);
-    return `<div class="fcard ${inUse.has(id) ? "on" : ""}" ${(f.ref || {}).asset ? `data-fhover="${esc(location.origin + "/_blob/" + f.ref.asset)}"` : ""}><button type="button" class="fpick" data-tformat="${esc(id)}" ${inUse.has(id) ? "disabled" : ""} aria-label="Use ${esc(f.name)}">${thumb}
+    const pv = fmtPreview(id, f);
+    return `<div class="fcard ${inUse.has(id) ? "on" : ""}" ${pv ? `data-fhover="${esc(pv.src)}" data-fwhat="${esc(pv.what)}"` : ""}><button type="button" class="fpick" data-tformat="${esc(id)}" ${inUse.has(id) ? "disabled" : ""} aria-label="Use ${esc(f.name)}">${thumb}
       <span class="fname">${esc(f.name)}</span><span class="fmeta">${esc((r.types || []).join(", "))}</span>
       <span class="fmeta">${clips.length ? "Has: " + esc([...new Set(clips)].join(", ")) : "No saved clips"}</span>
       <span class="fmeta">${inUse.has(id) ? "✓ Added" : f.uses ? `Used ${f.uses}×` : ""}</span></button>
