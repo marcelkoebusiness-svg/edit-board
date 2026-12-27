@@ -158,6 +158,11 @@ def state(cid, date=None, tm=None, refresh=False):
     return data
 
 
+def stories_chosen(camps, today):
+    ids = {r["id"] for r in stories_runway(camps, today)}
+    return [{"id": c["id"], "name": c["name"], "on": c["id"] in ids} for c in camps]
+
+
 def stories_runway(camps, today):
     """Per campaign that uses stories (1 a day): which of the next 14 days already have a story, and when to make new ones."""
     try:
@@ -165,10 +170,13 @@ def stories_runway(camps, today):
     except Exception:  # noqa
         return []
     out = []
+    chosen = engine.load_settings().get("stories_campaigns")
+    if chosen is None:      # not picked yet: the campaigns that have a story coming up
+        chosen = sorted({st.get("campaign") for st in allst if st.get("status") != "draft" and st.get("date", "") >= today.isoformat()})
     for c in camps:
-        mine = [st for st in allst if st.get("campaign") == c["id"]]
-        if not mine:
+        if c["id"] not in chosen:
             continue
+        mine = [st for st in allst if st.get("campaign") == c["id"]]
         end = (today + engine.dt.timedelta(days=13)).isoformat()
         days = {st["date"] for st in mine if st.get("status") != "draft" and today.isoformat() <= st.get("date", "") <= end}
         drafts = sum(1 for st in mine if st.get("status") == "draft")
@@ -240,7 +248,7 @@ def calendar_data(refresh_views=False):
         c["coming"] = {"poster": _waiting_in_poster(c["id"]), "ready": int(pl.get("ready", 0)),
                        "review": int(pl.get("review", 0)), "editing": int(pl.get("editing", 0))}
     now = engine.dt.datetime.now(tz)
-    return {"campaigns": camps, "posts": posts, "today": now.date().isoformat(), "now": now.isoformat(), "stories": stories_runway(camps, now.date()),
+    return {"campaigns": camps, "posts": posts, "today": now.date().isoformat(), "now": now.isoformat(), "stories": stories_runway(camps, now.date()), "stories_campaigns": stories_chosen(camps, now.date()),
             "timezone": s["timezone"], "views_updated": vc.get("updated"), "views_error": vc.get("error"), "views_loading": bool(vc.get("loading"))}
 
 
