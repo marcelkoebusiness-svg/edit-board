@@ -628,6 +628,24 @@ class Handler(BaseHTTPRequestHandler):
                         break
                     page += 1
                 self._json({"pages": page, "bad": out})
+            elif u.path == "/api/zernio-recent":
+                # read-only: Zernio posts created in the last N days (to check what really got scheduled)
+                key, out, page = engine.load_key(), [], 1
+                since = (engine.dt.datetime.now(engine.dt.timezone.utc) - engine.dt.timedelta(days=int(q.get("days") or 3))).isoformat()
+                while page <= 10:
+                    res = engine._call("GET", f"/posts?limit=100&page={page}", key, tries=1)
+                    items = res.get("posts") or res.get("data") or []
+                    for it in items:
+                        if str(it.get("createdAt") or "") < since[:19]:
+                            continue
+                        out.append({"id": it.get("_id") or it.get("id"), "status": it.get("status"), "created": it.get("createdAt"),
+                                    "when": it.get("scheduledFor") or it.get("publishedAt"), "text": (it.get("content") or "")[:60],
+                                    "accounts": sorted({str((p.get("accountId") or {}).get("username") or (p.get("accountId") or {}).get("name") or "") if isinstance(p.get("accountId"), dict) else str(p.get("accountId")) for p in it.get("platforms") or []}),
+                                    "media": [str(m.get("filename") or m.get("url") or "")[-60:] for m in it.get("mediaItems") or []]})
+                    if len(items) < 100:
+                        break
+                    page += 1
+                self._json({"posts": out})
             elif u.path == "/api/calendar":
                 self._json(calendar_data(q.get("refresh") == "1"))
             elif u.path == "/api/campaigns":
