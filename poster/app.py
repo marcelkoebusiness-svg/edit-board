@@ -982,6 +982,8 @@ class Handler(BaseHTTPRequestHandler):
                     engine.take_source(inbox, os.path.basename(p))
                 skipped(cid).discard(body.get("key", ""))
                 self._json({"ok": True})
+            elif u.path == "/api/clear-duplicates":
+                self._json({"moved": clear_duplicates(0, [cid] if body.get("only") else None)})
             elif u.path == "/api/recover-log":
                 self._json(recover_log(int(body.get("days") or 4)))
             elif u.path == "/api/delete-campaign":
@@ -1482,6 +1484,33 @@ def disk_report():
             "biggest": [[k, round(v / 1e6)] for k, v in big]}
 
 
+def clear_duplicates(min_age_h=24, cids=None):
+    """Videos that were already posted (dropped in twice by mistake) go to the Bin after a day."""
+    gone = 0
+    ids = cids or (["airlearn"] + [c["id"] for c in campaigns.list_campaigns() if c["id"] != "airlearn"])
+    for cid in ids:
+        try:
+            st = state(cid)
+        except Exception:  # noqa
+            continue
+        inbox = campaigns.folders(cid)[0]
+        for h in st.get("held") or []:
+            if "already posted" not in str(h.get("reason", "")):
+                continue
+            p = engine.video_path(h.get("file", ""), inbox)
+            if not p or time.time() - os.path.getmtime(p) < min_age_h * 3600:
+                continue
+            try:
+                campaigns.to_bin(p)
+                engine.take_source(inbox, os.path.basename(p))
+                gone += 1
+            except OSError:
+                pass
+    if gone:
+        print(f"moved {gone} already-posted duplicates to the Bin", flush=True)
+    return gone
+
+
 def cleanup_loop():
     """Online the disk is small: posted videos go to R2 after a day and leave the disk after 2 days; the Bin is emptied after 1 day."""
     while True:
@@ -1490,6 +1519,7 @@ def cleanup_loop():
             # Zernio already has every scheduled video, so the disk copy can go to R2 right away;
             # when space runs low, today's posted videos go too
             archive_posted(keep_days=-1 if shutil.disk_usage(engine.ROOT).free < 1.2e9 else 0)
+            clear_duplicates()
             cut = time.time() - 7 * 86400
             if os.path.isdir(PIECE_DIR):        # half-finished uploads older than a day
                 for d in os.listdir(PIECE_DIR):

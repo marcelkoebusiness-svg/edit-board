@@ -666,7 +666,9 @@ function render() {
 
   // won't be posted
   if (held.length || skipped.length) {
-    h += `<section class="more" id="held"><h2>Won't be posted</h2><p>These stay in the folder. Fix the reason and they'll appear in the schedule.</p><div class="rows">`;
+    const dups = held.filter(x => /already posted/.test(x.reason || "")).length;
+    h += `<section class="more" id="held"><h2>Won't be posted</h2><p>These stay in the folder. Fix the reason and they'll appear in the schedule.${dups ? " Videos that were already posted are cleared away by themselves after a day." : ""}</p>
+      ${dups ? `<button class="ghost" id="clearDups" style="margin:6px 0 10px">🗑 Remove the ${dups} already-posted ${dups === 1 ? "video" : "videos"} now</button>` : ""}<div class="rows">`;
     held.forEach(x => h += `<div class="row stop"><div class="mini">${x.code ? thumbHTML(x.file) : ""}</div>
       <div><b>${esc(x.file)}</b><p>${esc(x.reason)}</p></div>
       <div class="acts"><button class="ghost" data-rename="${esc(x.file)}">Rename</button><button class="ghost" data-remove="${esc(x.file)}">Remove</button><button class="ghost danger" data-delvid="${esc(x.file)}">Delete</button></div></div>`);
@@ -776,6 +778,12 @@ $("#go").addEventListener("click", async () => {
 
 // ---------- clicks ----------
 document.addEventListener("click", async e => {
+  if (e.target.closest("#clearDups")) {
+    const b = e.target.closest("#clearDups"); b.disabled = true; b.textContent = "Removing…";
+    fetch("/api/clear-duplicates?c=" + encodeURIComponent(CID), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({c: CID, only: true})})
+      .then(r => r.json()).then(j => { toast(`Moved ${j.moved} to the Bin`); load(); }).catch(() => load());
+    return;
+  }
   const t = e.target.closest("[data-play],[data-skip],[data-unskip],[data-remove],[data-delvid],[data-rename],[data-act],[data-tab]");
   if (!t) return;
   if (t.dataset.tab) switchTo(t.dataset.tab);
