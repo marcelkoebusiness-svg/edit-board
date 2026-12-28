@@ -435,6 +435,20 @@ app.post("/api/poster/campaign", posterAuth, async (req, res) => {
   await p.query("INSERT INTO docs (coll, id, data, rev, deleted) VALUES ('campaigns', $1, $2, $3, FALSE)", [id, json, nextRev()]);
   res.json({ ok: true, id });
 });
+// a Notion link added on the Poster's Home becomes the campaign's Notion page here (unless you already set one here)
+app.post("/api/poster/campaign-notion", posterAuth, async (req, res) => {
+  const name = String((req.body || {}).name || "").trim().toLowerCase(), url = String((req.body || {}).notion || "").trim();
+  if (!name || !/^https:\/\/[^\s]+$/.test(url)) return res.status(400).json({ error: "bad" });
+  const p = await db();
+  const rows = (await p.query("SELECT id, data FROM docs WHERE coll = 'campaigns' AND deleted = FALSE")).rows;
+  const hit = rows.map(r => ({ id: r.id, d: JSON.parse(r.data) })).find(c => String(c.d.name || "").toLowerCase() === name || (name.split(" ")[0] && String(c.d.name || "").toLowerCase().split(" ")[0] === name.split(" ")[0]));
+  if (!hit) return res.json({ ok: false, reason: "no such campaign" });
+  if (hit.d.notion && hit.d.notionFrom !== "poster") return res.json({ ok: true, kept: true });
+  if (hit.d.notion === url) return res.json({ ok: true, same: true });
+  const rev = nextRev();
+  await p.query("UPDATE docs SET data = $1, rev = $2 WHERE coll = 'campaigns' AND id = $3", [JSON.stringify({ ...hit.d, notion: url, notionFrom: "poster" }), rev, hit.id]);
+  res.json({ ok: true, id: hit.id });
+});
 app.post("/api/poster/taken", posterAuth, async (req, res) => {
   const p = await db();
   for (const id of (req.body && req.body.ids) || []) {

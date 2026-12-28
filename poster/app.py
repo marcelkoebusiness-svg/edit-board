@@ -336,6 +336,29 @@ def ready_add(cid, inbox, names):
     return added
 
 
+NOTION_RE = re.compile(r"^https://([\w-]+\.)?(notion\.so|notion\.site|notion\.com)/", re.I)
+
+
+def push_notion_links(links):
+    """A Notion link added under Quick links also becomes that campaign's Notion page on the Edit board."""
+    tok = _eb_token()
+    if not tok:
+        return
+    import urllib.request
+    names = {c["id"]: c["name"] for c in campaigns.list_campaigns()}
+    names.setdefault("airlearn", "Airlearn")
+    for cid, items in (links or {}).items():
+        url = next((l.get("url") for l in items if NOTION_RE.match(str(l.get("url", "")))), "")
+        if not url or cid not in names:
+            continue
+        try:
+            req = urllib.request.Request(EDITBOARD + "/api/poster/campaign-notion", data=json.dumps({"name": names[cid], "notion": url}).encode(),
+                                         method="POST", headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=15).read()
+        except Exception as e:  # noqa
+            print("notion push failed:", str(e)[:120], flush=True)
+
+
 def quick_links(camps):
     """Per campaign: its Notion page (from the Edit board), the scripts doc (Airlearn) and links Marcel added himself."""
     notion = _eb_pipeline().get("notion") or {}
@@ -896,6 +919,8 @@ class Handler(BaseHTTPRequestHandler):
                 (sk.add if body.get("skip", True) else sk.discard)(body.get("key", ""))
                 self._json({"ok": True})
             elif u.path == "/api/settings":
+                if isinstance(body.get("links"), dict):
+                    threading.Thread(target=push_notion_links, args=(body["links"],), daemon=True).start()
                 if is_airlearn(cid):
                     engine.save_settings(body)
                 else:
@@ -1504,6 +1529,7 @@ def main():
         threading.Thread(target=cleanup_loop, daemon=True).start()
         threading.Thread(target=runway_loop, daemon=True).start()
         threading.Thread(target=pin_loop, daemon=True).start()
+        threading.Thread(target=lambda: (time.sleep(60), push_notion_links(engine.load_settings().get("links"))), daemon=True).start()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     url = f"http://127.0.0.1:{PORT}/"
     campaigns.list_campaigns()
