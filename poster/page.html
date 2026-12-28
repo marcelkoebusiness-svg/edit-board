@@ -512,7 +512,7 @@ const title = p => p.title || `air${p.code}`;
 function cardHTML(p, showTime) {
   const tag = showTime ? `<span class="tag num">${esc(p.when_label)}</span>` : (p.version > 1 ? `<span class="tag">Take ${p.version}</span>` : "");
   if (p.scheduled) return `<article class="card sched${p.moved ? " moved" : ""}" ${showTime ? `draggable="true" data-file="${esc(p.order_id)}"` : ""}>
-    <button class="thumb" data-play="${esc(p.key)}" aria-label="Play ${esc(title(p))}">${thumbHTML(p.file, p.posted_dir)}${tag}<span class="play"></span></button>
+    <button class="thumb" data-play="${esc(p.key)}" aria-label="Play ${esc(title(p))}">${p.zernio && p.post_id ? `<img src="/zthumb/${encodeURIComponent(p.post_id)}" alt="" loading="lazy">` : thumbHTML(p.file, p.posted_dir)}${tag}<span class="play"></span></button>
     <div class="body">
       <div class="code"><span class="fname">${esc(title(p))}</span> <em class="schedtag">${p.moved ? "Gets a new time" : "Already scheduled"}</em></div>
       <p class="cap">Caption was set when it was scheduled.</p>
@@ -844,7 +844,7 @@ async function skip(key, on) {
 function openPlayer(key) {
   const p = S.plan.find(x => x.key === key); if (!p) return;
   current = p;
-  $("#pv").src = vidUrl(p.file, p.posted_dir);
+  $("#pv").src = p.zernio && p.post_id ? "/zvideo/" + encodeURIComponent(p.post_id) : vidUrl(p.file, p.posted_dir);
   $("#pTitle").textContent = `${title(p)}${p.version > 1 ? `, take ${p.version}` : ""}`;
   $("#pMeta").textContent = isCap() ? `${p.group} at ${p.when_label}, caption ${p.caption_no} of ${S.captions_count}`
                                     : `${p.group} at ${p.when_label}, ${p.language || "language not set"}`;

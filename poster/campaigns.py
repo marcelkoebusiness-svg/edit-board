@@ -481,6 +481,7 @@ def build_plan(cid, date_str=None, time_str=None, skipped=()):
             plan.append({
                 "key": e["key"], "scheduled": True, "post_id": e["post_id"], "skip_key": None,
                 "file": e["file"], "posted_dir": find_posted(cid, e["file"]), "order_id": name,
+                "zernio": not find_posted(cid, e["file"]),    # the file left the disk: show it from Zernio
                 "title": e["file"], "code": "", "version": 1, "group": g, "group_index": 0, "header": "",
                 "slot": i + 1, "language": "", "caption": "", "caption_no": 0, "moved": moved,
                 "was": was.isoformat(), "notes": [f"Moves from {was.strftime('%a %H:%M')}" if moved else "Already scheduled"],

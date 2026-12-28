@@ -708,6 +708,25 @@ class Handler(BaseHTTPRequestHandler):
                 s["kind"] = "scripts" if is_airlearn(cid) else "captions"
                 s["pin_status"] = pin_status(cid or "airlearn")
                 self._json(s)
+            elif u.path.startswith("/zthumb/") or u.path.startswith("/zvideo/"):
+                # a scheduled video that's no longer on the disk: picture / video straight from Zernio
+                pid = re.sub(r"[^A-Za-z0-9_-]", "", unquote(u.path[8:]).split(",")[0])[:40]
+                url = zernio_media(pid)
+                if not url:
+                    self._send(404, "{}")
+                elif u.path.startswith("/zvideo/"):
+                    self.send_response(302); self.send_header("Location", url); self.end_headers()
+                else:
+                    out = os.path.join(engine.THUMBS, f"z_{pid}.jpg")
+                    if not os.path.exists(out):
+                        os.makedirs(engine.THUMBS, exist_ok=True)
+                        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", "0.5", "-i", url, "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", out],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=40)
+                    if os.path.exists(out):
+                        with open(out, "rb") as f:
+                            self._send(200, f.read(), "image/jpeg")
+                    else:
+                        self._send(404, "{}")
             elif u.path.startswith("/thumb/"):
                 p = engine.thumbnail(unquote(u.path[7:]), posted_dir(cid, q.get("p")) or inbox)
                 if p:
@@ -1117,6 +1136,27 @@ def runway_now():
         tgt = max(1, int(c.get("target") or 1))
         out[c["name"]] = {"days": round(left + (c.get("coming") or {}).get("poster", 0) / tgt, 1), "target": tgt}
     return out
+
+
+_ZMEDIA = {}
+
+
+def zernio_media(pid):
+    """The video file Zernio keeps for a post (cached)."""
+    if not pid:
+        return ""
+    if pid in _ZMEDIA:
+        return _ZMEDIA[pid]
+    try:
+        post = engine._call("GET", f"/posts/{pid}", engine.load_key(), tries=1)
+        post = post.get("post", post)
+        m = (post.get("mediaItems") or [{}])[0]
+        url = str(m.get("url") or "")
+    except Exception:  # noqa
+        url = ""
+    if url.startswith("https://"):
+        _ZMEDIA[pid] = url
+    return url if url.startswith("https://") else ""
 
 
 def recover_log(days=4):
