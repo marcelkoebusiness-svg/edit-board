@@ -2,7 +2,7 @@
   job.py plan   JOBDIR            listen to every clip, find its script, decide the whole edit -> JOBDIR/planned.json
   job.py replan JOBDIR CLIP CODE  plan one clip again with another script
   job.py render JOBDIR CLIP       make the video, check it, make a still -> JOBDIR/done_CLIP.json"""
-import sys, os, json, re, glob
+import sys, os, json, re, glob, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import airlearn as A
 
@@ -68,7 +68,10 @@ def plan(d):
     os.chdir(d); clips = json.load(open("clips.json")); main, rest = load_scripts(d); both = {**rest, **main}; out = open("planned.jsonl", "a")
     def say(x): out.write(json.dumps(x, ensure_ascii=False) + "\n"); out.flush()
     if not both: say(dict(fatal="No scripts found")); return
-    heard, ids = {}, {}
+    heard, ids = {}, {}; T = [time.time()]
+    def lap(n): T.append(time.time()); say(dict(log=f'{n} {T[-1]-T[-2]:.0f}s'))
+    lap(f'start, {A.NT} of {os.cpu_count()} processors')
+    A.parakeet(); lap('load speech model')
     for c in clips:
         f = c["file"]; ids[f] = c["id"]
         try: heard[f] = A.listen(f); assert heard[f]["S"], "no speech found"
@@ -76,7 +79,7 @@ def plan(d):
         say(dict(heard=c["id"]))
     raws = list(heard)
     if not raws: return
-    M = A.match_clips(raws, main or both, heard)
+    lap('listen'); M = A.match_clips(raws, main or both, heard); lap('match')
     poor = [f for f in raws if M[f][1] < .45] if main and rest else []       # not in that day's file: look in the whole doc
     if poor:
         for f, r in A.match_clips(poor, both, heard).items():
@@ -85,7 +88,7 @@ def plan(d):
         code, conf, note, _ = M[f]; cid = ids[f]
         if conf < .2: say(dict(clip=cid, noscript=True, heard=heard[f]["text"][:200])); continue
         try:
-            p, r = A.plan_clip(f, both[code], cid, heard[f]); say(pack(d, cid, p, r, code, conf, note, both))
+            p, r = A.plan_clip(f, both[code], cid, heard[f]); say(pack(d, cid, p, r, code, conf, note, both)); lap(f'plan {code} {p["lang"]}')
         except Exception as e:
             import traceback; traceback.print_exc(); say(dict(clip=cid, error=f"The edit of this clip failed ({str(e)[:80]})."))
 

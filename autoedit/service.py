@@ -101,6 +101,7 @@ def do(job):
                         for x in L[seen:]:
                             x = json.loads(x); seen += 1
                             if x.get("fatal"): board("noscripts", {"job": job["id"], "error": x["fatal"]}); return
+                            if x.get("log"): log("  " + x["log"]); continue
                             if x.get("heard"): board("heard", {"job": job["id"], "clip": x["heard"]})
                             elif x.get("error") or x.get("noscript"): board("failed", {"job": job["id"], **x})
                             else: board("planned", {"job": job["id"], **x}); ready.append(x["clip"])

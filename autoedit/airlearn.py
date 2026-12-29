@@ -15,7 +15,15 @@ MODELS=os.environ.get('AIRLEARN_MODELS',os.path.expanduser('~/airlearn_models'))
 W,H,FPS=1080,1920,60
 STYLE=dict(size=90,sub_size=54,y=.805,sub_y=.842,stroke=6,sub_stroke=4,lead=.06,tail=.07,max_words=3,max_chars=17)
 fr=lambda t:int(round(t*FPS))
-NT=os.cpu_count() or 2
+def cores():
+    """the processors this server may really use: in a container the machine can show many more, and too many threads make it crawl"""
+    n=len(os.sched_getaffinity(0)) if hasattr(os,'sched_getaffinity') else os.cpu_count() or 2
+    try:
+        q,p=open('/sys/fs/cgroup/cpu.max').read().split()
+        if q!='max': n=min(n,max(1,int(int(q)/int(p))))
+    except (OSError,ValueError): pass
+    return max(1,min(n,8))
+NT=cores()
 run=lambda *a:subprocess.run(a,capture_output=True)
 
 # ---------- scripts ----------
@@ -314,7 +322,7 @@ def hook_on_screen(f):
     """reads the Snapchat-style bar that is filmed into the clip"""
     try: from rapidocr_onnxruntime import RapidOCR
     except ImportError: return []
-    if 'o' not in _R: _R['o']=RapidOCR()
+    if 'o' not in _R: _R['o']=RapidOCR(intra_op_num_threads=NT,inter_op_num_threads=1)
     out=[]
     for t in (1.5,dur(f)*.5):
         b=run('ffmpeg','-v','error','-ss',f'{t:.2f}','-i',f,'-frames:v','1','-vf','scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:620:0:290','-f','rawvideo','-pix_fmt','bgr24','-').stdout
