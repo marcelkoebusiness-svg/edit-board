@@ -101,7 +101,7 @@ const need = role => async (req, res, next) => {
 const r2Config = process.env.R2_ACCOUNT_ID || process.env.R2_ENDPOINT ? {
   region: "auto",
   endpoint: process.env.R2_ENDPOINT || `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-  forcePathStyle: !!process.env.R2_ENDPOINT,
+  forcePathStyle: !!process.env.R2_ENDPOINT && process.env.R2_STYLE !== "virtual",      // "virtual" for a Railway bucket
   credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID || "", secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "" },
 } : null;
 const r2 = r2Config ? new S3Client(r2Config) : null;
