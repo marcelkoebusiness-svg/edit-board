@@ -573,6 +573,15 @@ class Handler(BaseHTTPRequestHandler):
     # ---------------------------------------------------------------- GET
     def do_GET(self):
         u = urlparse(self.path)
+        if u.path == "/api/scripts-full":          # the Edit board asks for the scripts, with the shared token instead of the login
+            import hmac
+            tok = _eb_token()
+            if not tok or not hmac.compare_digest((self.headers.get("Authorization") or "").encode(), ("Bearer " + tok).encode()):
+                return self._json({"error": "Wrong token."}, 401)
+            try:
+                return self._json({"scripts": engine.full_scripts(engine.load_settings())})
+            except Exception as e:  # noqa
+                return self._json({"error": str(e)[:200]}, 500)
         if not self._gate(u):
             return
         if u.path == "/healthz":

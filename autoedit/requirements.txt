@@ -1,0 +1,13 @@
+budoux==0.11.0
+jieba==0.42.1
+numpy==2.5.3
+onnxruntime==1.29.0
+opencv-python-headless==5.0.0.93
+pillow==13.0.0.post1
+pykakasi==2.3.0
+RapidFuzz==4.0.1
+rapidocr-onnxruntime==1.2.3
+sherpa-onnx-core==2.0.4
+sherpa_onnx==2.0.4
+soundfile==0.14.0
+Unidecode==1.4.0

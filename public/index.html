@@ -275,6 +275,7 @@ h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.0
   <div class="top">
     <h1 class="turn" id="turn">Your turn</h1>
     <div class="sw" id="sw" role="group" aria-label="Test as" hidden><button type="button" data-role="me" aria-pressed="true">Me</button><button type="button" data-role="editor" aria-pressed="false">Editor</button></div>
+    <a class="prbtn" id="autoBtn" href="/auto" hidden style="text-decoration:none">✂️ Auto edit</a>
     <button type="button" class="prbtn" id="libBtn">📚 Demos</button>
     <button type="button" class="prbtn" id="prBtn" hidden>⚑ Priorities</button>
     <button type="button" class="fbbtn" id="fbBtn" hidden>💬 Idea or bug?</button>
@@ -574,7 +575,7 @@ async function shareLink(l) {
 }
 function render() {
   const R = reviewer();
-  $("#sw").hidden = !me.owner; $("#prBtn").hidden = !me.owner; maybePushBanner(); $("#fbBtn").hidden = me.owner;
+  $("#sw").hidden = !me.owner; $("#autoBtn").hidden = !me.owner || viewAsEditor; $("#prBtn").hidden = !me.owner; maybePushBanner(); $("#fbBtn").hidden = me.owner;
   $("#posterLinks").hidden = !me.owner;
   $("#pbar b").textContent = me.owner ? "Poster" : "Edit board";
   if (!me.owner) $("#pbar .brand").removeAttribute("href");
@@ -827,7 +828,7 @@ function renderPanelNow() {
       <button type="button" class="go" data-act="coachok" style="align-self:flex-start">Coach approved: ready to post</button>
       <label class="f">Coach wants changes? Write them here<textarea id="noteIn" rows="2"></textarea></label>
       <label class="row" style="align-items:center;gap:8px"><input type="checkbox" id="toList" checked style="width:20px;height:20px"> Also add this to the ${esc(campName(v.campaign))} checklist</label>
-      <button type="button" class="alt" data-act="coachno" style="align-self:flex-start">Send back to the editor</button></div>`;
+      <button type="button" class="alt" data-act="coachno" style="align-self:flex-start">${v.auto ? "Fix it on the Auto edit page" : "Send back to the editor"}</button></div>`;
   } else if (v.status === "coach") {
     act = `<div class="box"><b>With Marcel's coach</b><span class="hint">Approved by Marcel. Waiting for the coach.</span></div>`;
   }
@@ -981,6 +982,7 @@ async function act(what, quiet) {
   if (what === "toready") return;
   if (what === "coachok") { await save(v, {status: "done", doneAt: now}, {kind: "approved", title: "Coach approved: ready to post"}); if (!quiet) { toast("Ready to post"); closePanel(); } }
   if (what === "revise" || what === "coachno") {
+    if (v.auto) { location.href = "/auto?fix=" + encodeURIComponent(v.autoClip); return; }
     if (!note) { toast("Write what should change"); $("#noteIn").focus(); return; }
     if (fixFiles.some(f => !f.url && !f.err)) { toast("Wait until your files have uploaded"); return; }
     const files = fixFiles.filter(f => f.url).map(({name, url, size, mime}) => ({name, url, size: size || 0, mime: mime || ""}));
@@ -2076,6 +2078,7 @@ async function saveEdit() {
 }
 function openFix(id, coach) {
   const v = vids.find(x => x.id === id); if (!v) return;
+  if (v.auto) { location.href = "/auto?fix=" + encodeURIComponent(v.autoClip); return; }     // these never go to an editor
   fixFiles = []; fixFor = id;
   openId = id; fixOpen = true;
   $("#veil").className = "veil mid";

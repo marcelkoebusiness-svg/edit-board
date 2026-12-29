@@ -98,12 +98,13 @@ const need = role => async (req, res, next) => {
 };
 
 // ---------- R2 ----------
-const r2 = process.env.R2_ACCOUNT_ID || process.env.R2_ENDPOINT ? new S3Client({
+const r2Config = process.env.R2_ACCOUNT_ID || process.env.R2_ENDPOINT ? {
   region: "auto",
   endpoint: process.env.R2_ENDPOINT || `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
   forcePathStyle: !!process.env.R2_ENDPOINT,
   credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID || "", secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "" },
-}) : null;
+} : null;
+const r2 = r2Config ? new S3Client(r2Config) : null;
 const BUCKET = process.env.R2_BUCKET || "edit-board-videos";
 const needR2 = (req, res, next) => r2 ? next() : res.status(503).json({ error: "Video storage isn't set up yet (R2 variables missing in Railway)." });
 const safeName = n => String(n || "file").replace(/[^\w.\- ()]+/g, "_").slice(-120) || "file";
@@ -159,7 +160,9 @@ app.delete("/api/users/:id", need("owner"), async (req, res) => {
 app.get("/api/sync", need(), async (req, res) => {
   const since = Number(req.query.since || 0);
   const r = await (await db()).query("SELECT coll, id, data, rev, deleted FROM docs WHERE rev > $1 AND coll <> 'private' ORDER BY rev", [since]);
-  res.json({ rev: REV, docs: r.rows.map(d => ({ c: d.coll, id: d.id, rev: Number(d.rev), del: d.deleted, data: d.deleted ? null : JSON.parse(d.data) })) });
+  let docs = r.rows.map(d => ({ c: d.coll, id: d.id, rev: Number(d.rev), del: d.deleted, data: d.deleted ? null : JSON.parse(d.data) }));
+  if (req.user.role !== "owner") docs = docs.filter(d => !(d.data && d.data.auto));     // auto-edited Airlearn videos are Marcel's alone: editors never get them
+  res.json({ rev: REV, docs });
 });
 // ---------- notifications to Marcel (Discord webhook) when editors hand things in ----------
 let APP_URL = process.env.APP_URL || "";
@@ -287,6 +290,9 @@ app.post("/api/doc", need(), async (req, res) => {
   if (!id || id.length > 80) return res.status(400).json({ error: "Missing id." });
   const p = await db();
   const cur = (await p.query("SELECT data, deleted FROM docs WHERE coll = $1 AND id = $2", [coll, id])).rows[0];
+  const isAuto = coll === "videos" && cur && !cur.deleted && JSON.parse(cur.data).auto;
+  if (isAuto && req.user.role !== "owner") return res.status(404).json({ error: "That item doesn't exist anymore." });
+  if (isAuto && op !== "delete" && data && data.status && !["coach", "done"].includes(data.status)) return res.status(400).json({ error: "Auto-edited videos never go to an editor. Fix them on the Auto edit page." });
   let next;
   if (op === "delete") next = null;
   else if (op === "update") {
@@ -358,6 +364,7 @@ app.get("/_blob/*key", need(), needR2, fileLink);
 
 // the Poster on Marcel's Mac: list approved videos and mark them as taken (needs POSTER_TOKEN)
 const posterAuth = (req, res, next) => {
+  if (process.env.TEST_MODE) return res.status(503).json({ error: "This is the test version: it never hands videos to the Poster." });
   // the Poster sends a fingerprint (sha256) of the token, so any characters in the token work
   const t = process.env.POSTER_TOKEN, got = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   const want = t ? crypto.createHash("sha256").update(t, "utf8").digest("hex") : "";
@@ -562,6 +569,9 @@ app.get("/s/:token/all.zip", needR2, async (req, res) => {
   }
   zip.finalize();
 });
+
+require("./auto")(app, { db, need, needR2, r2Config, BUCKET, sendPush, nextRev, safeName,
+  notifyDiscord: async t => { const c = await notifyCfg(); if (c.discord) await sendDiscord(c.discord, t + (APP_URL ? "\n" + APP_URL + "/auto" : "")); } });
 
 // the page itself is never cached, so a reload always gets the newest version
 app.get(["/", "/index.html"], (req, res, next) => { res.set("Cache-Control", "no-cache"); next(); });

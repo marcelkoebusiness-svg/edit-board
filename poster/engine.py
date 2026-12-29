@@ -497,6 +497,46 @@ def saved_scripts_missing_from(scripts):
     return out
 
 
+FULL_ARCHIVE = os.path.join(ROOT, "app", "saved_scripts_full.json")
+
+
+def remember_full(path):
+    """Keeps the whole text of every script (who says what), for the Auto edit page of the Edit board.
+    A script stays available for a while after it's deleted from the doc."""
+    try:
+        with open(FULL_ARCHIVE, encoding="utf-8") as f:
+            arc = json.load(f)
+    except (OSError, ValueError):
+        arc = {}
+    now, blocks, cur = dt.datetime.now().isoformat(timespec="seconds"), {}, None
+    for ln in read_lines(path):
+        m = re.fullmatch(r"\s*#air\s*(\d{3,8})\s*", ln, re.I)
+        if m:
+            cur = blocks.setdefault("air" + m.group(1), ["#air" + m.group(1)])
+        elif cur is not None and len(cur) < 300:
+            cur.append(ln)
+    cutoff = (dt.datetime.now() - dt.timedelta(days=30)).isoformat()
+    new = {c: r for c, r in arc.items() if r.get("seen", "") >= cutoff and c not in blocks}
+    new.update({c: {"seen": now, "text": "\n".join(b)} for c, b in blocks.items()})
+    tmp = FULL_ARCHIVE + ".part"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(new, f, ensure_ascii=False)
+    os.replace(tmp, FULL_ARCHIVE)
+    return new
+
+
+def full_scripts(settings):
+    """{air code: whole script text}, freshly read from the Google Doc when that works."""
+    path, _ = fetch_gdoc((settings.get("scripts_url") or "").strip())
+    if path:
+        return {c: r["text"] for c, r in remember_full(path).items()}
+    try:
+        with open(FULL_ARCHIVE, encoding="utf-8") as f:
+            return {c: r["text"] for c, r in json.load(f).items()}
+    except (OSError, ValueError):
+        return {}
+
+
 def background_doc_check(settings):
     """Reads the Google Doc and saves its scripts (used every 15 minutes while the app runs)."""
     link = (settings.get("scripts_url") or "").strip()
@@ -508,6 +548,7 @@ def background_doc_check(settings):
         for s in got:
             s["source"] = "Google Doc"
         remember_scripts(got)
+        remember_full(path)
 
 
 def default_date(settings):

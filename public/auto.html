@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Auto edit</title><meta name="robots" content="noindex">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>try{var q=new URLSearchParams(location.search),lk=q.get("look");if(lk==="night"||lk==="day")localStorage.setItem("eb.look",lk);var L=localStorage.getItem("eb.look");if(!L){var h=new Date().getHours();L=(h>=19||h<7)?"night":"day"}document.documentElement.dataset.look=L}catch(e){document.documentElement.dataset.look="day"}</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef1f5;--ink:#0b0d10;--mid:#56606d;--line:rgba(11,13,16,.14);--soft:#e4e9ef;--card:#fff;--go:#0b0d10;--goink:#c8ff2e;--warnbg:#fff1cc;--warn:#6b4600;--good:#0f7a42;--goodink:#fff;--bad:#c4202f}
+:root[data-look=night]{color-scheme:dark;--bg:#070c16;--ink:#e8f1ff;--mid:#9bb1cd;--line:rgba(120,200,255,.2);--soft:#13233b;--card:#0e1a2e;--go:#4de8ff;--goink:#041018;--warnbg:#3a2a0c;--warn:#ffc673;--good:#3dffa8;--goodink:#03140c;--bad:#ff7487}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.45 Sora,-apple-system,sans-serif}
+button,input{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:default;opacity:.45}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}a{color:inherit}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 24px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+.top>a{font-size:18px;font-weight:700;text-decoration:none}.top nav{display:flex;gap:4px;flex:1 1 auto;font-size:15px;font-weight:500;color:var(--mid);overflow-x:auto;scrollbar-width:none}
+.top nav a{flex:none;padding:8px 12px;border-radius:10px;text-decoration:none;white-space:nowrap}.top nav a:hover{color:var(--ink)}.top nav a[aria-current]{background:var(--go);color:var(--goink)}
+.line{border:1px solid var(--line);background:transparent;border-radius:10px;min-height:44px;padding:8px 14px;font-size:14px;font-weight:500}
+.test{background:var(--warnbg);color:var(--warn);text-align:center;font-weight:600;padding:10px 16px;font-size:15px}
+main{max-width:1120px;margin:0 auto;padding:32px 20px 56px;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.1}h2{margin:0;font-size:20px}p{margin:0}
+.sub{color:var(--mid)}.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}.head .back{margin-left:auto}
+.b{border:0;border-radius:14px;padding:14px 20px;min-height:52px;font-weight:700;font-size:17px;background:var(--soft)}.b.go{background:var(--go);color:var(--goink)}.b.ok{background:var(--good);color:var(--goodink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.box{min-height:230px;align-items:center;justify-content:center;text-align:center;gap:8px}.box b{font-size:22px}.box b.y{color:var(--good)}.box b.n{color:var(--bad)}
+.drop{border:2px dashed var(--line);width:100%}.drop.over{border-color:var(--go)}
+.what{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px 28px}
+.bar{height:12px;border-radius:99px;background:var(--soft);overflow:hidden}.bar div{height:100%;background:var(--go);transition:width .5s}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}.cards .card{padding:16px;gap:14px}
+.vid{display:flex;gap:16px;align-items:flex-start;flex:1}.still{position:relative;flex:none;width:90px;height:160px;border-radius:12px;overflow:hidden;background:var(--soft);border:0;padding:0}.still img{width:100%;height:100%;object-fit:cover;display:block}
+.still.play::after{content:"";position:absolute;inset:0;margin:auto;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.6) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.6 2.6 7.6 5 3.6 7.4z' fill='%23fff'/%3E%3C/svg%3E") center/22px no-repeat}
+.still.sm{width:63px;height:112px;border-radius:10px}.info{display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}.info b{font-size:20px}
+.tag{align-self:flex-start;background:var(--warnbg);color:var(--warn);border-radius:8px;padding:4px 10px;font-size:14px;font-weight:700}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pick{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px}.pick b{color:var(--good);font-size:17px}
+.rest{display:flex;flex-wrap:wrap;align-items:center;gap:18px}.strip{display:flex;gap:8px;flex-wrap:wrap}.more{width:63px;height:112px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-weight:700;border:0}
+.send{border:3px solid var(--go);flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.fix{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}.fix .l{flex:1 1 280px;max-width:340px;display:flex;flex-direction:column;gap:14px}.fix .r{flex:2 1 480px;display:flex;flex-direction:column;gap:14px}
+.fix video{width:100%;aspect-ratio:9/16;border-radius:18px;background:#000;display:block}
+.hint{background:var(--warnbg);color:var(--warn);border-radius:14px;padding:12px 16px;font-weight:600}
+.f{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px}.f::placeholder{color:var(--mid);opacity:1}
+.rows{padding:8px 14px;max-height:640px;overflow-y:auto;gap:0}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:7px 0}.row b{font-size:14px;color:var(--mid);width:34px}.row .f{flex:1 1 170px;width:auto}.row .en{font-size:14px}.row .line{width:86px;font-weight:600}
+.row.cut{opacity:.5}.row.cut .f{text-decoration:line-through}.row.now .f:first-of-type{border-color:var(--go);box-shadow:0 0 0 1px var(--go)}
+.folder{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.err{color:var(--bad);font-weight:600}.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 18px;font-weight:600;max-width:90vw;z-index:9}
+dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none}dialog::backdrop{background:rgba(0,0,0,.8)}dialog video{height:min(88vh,calc(94vw*16/9));aspect-ratio:9/16;border-radius:16px;background:#000;display:block}dialog button{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:10px;min-height:44px;padding:8px 14px;z-index:1}
+ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+@media(max-width:700px){.top{padding:10px 14px}.top nav{order:3;flex-basis:100%}.top .line{margin-left:auto}main{padding:24px 14px 48px}h1{font-size:30px}.fix .l{max-width:none}.fix video{max-height:62vh;width:auto;margin:0 auto}.row b{width:30px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header class="top"><a href="/">Poster</a><nav aria-label="Pages" id="nav"></nav><button type="button" class="line" id="look"></button></header>
+<div class="test" id="test" hidden>Test version. It can't post anything, and your live board isn't touched.</div>
+<main id="main" aria-live="polite"><p class="sub">Loading…</p></main>
+<div class="toast" id="toast" role="status" hidden></div>
+<dialog id="dlg" aria-label="Video"><button type="button" data-do="close">Close</button><video controls playsinline></video></dialog>
+<script>
+{
+const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const P = "https://poster-production-6480617e.up.railway.app/";
+$("#nav").innerHTML = [["Home", P], ["Posting", P + "post"], ["Calendar", P + "calendar"], ["Stories", P + "stories"], ["Variations", P + "variations"], ["Edit board", "/"]].map(([n, u]) => `<a href="${u}" ${u === "/" ? "aria-current=page" : ""}>${n}</a>`).join("");
+const lookT = () => $("#look").textContent = document.documentElement.dataset.look === "night" ? "Day look" : "Night look"; lookT();
+$("#look").onclick = () => { const l = document.documentElement.dataset.look === "night" ? "day" : "night"; document.documentElement.dataset.look = l; try { localStorage.setItem("eb.look", l); } catch (e) {} lookT(); };
+const toast = t => { const e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, Math.max(2800, t.length * 70)); };
+async function api(u, body, method) {
+  const r = await fetch("/api/auto" + u, body === undefined ? {} : {method: method || "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  if (r.status === 401) { location.href = "/"; throw new Error("Log in first."); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Something went wrong. Try again."); return j;
+}
+let D = null, open = null, FX = null, up = null, setup = false, listAll = false, last = "";
+const days = d => new Date(d).toLocaleDateString("en-GB", {day: "numeric", month: "short"});
+async function load(force) { try { D = await api(""); } catch (e) { if (!D) $("#main").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; } $("#test").hidden = !D.test; if (D.test) document.querySelectorAll("#nav a:not([aria-current])").forEach(a => a.hidden = true); if (FX) return; const k = JSON.stringify([D, open, up, setup, listAll]); if (force || k !== last && !$("#main").contains(document.activeElement?.closest?.("input"))) { last = k; draw(); } }
+const batch = () => D.batches.find(b => b.id === open);
+const cardOf = c => c.card, left = b => b.clips.filter(c => (c.state === "done" || c.state === "failed") && !c.pick).length, busyN = b => b.clips.filter(c => !["done", "failed"].includes(c.state)).length;
+
+function draw() {
+  if (open && !batch()) open = null;
+  const now = D.batches.find(b => b.state === "editing" || b.state === "ready" || b.state === "stopped");
+  if (open === null && now) open = now.id;
+  $("#main").innerHTML = !open ? home() : batch().state === "editing" || batch().state === "stopped" ? editing(batch()) : review(batch());
+}
+function home() {
+  const d = D.drive, s = D.scripts;
+  const list = d.folders.filter(f => !f.started || f.waiting);
+  const driveBox = !d.connected ? `<b>Connect Google Drive</b><span class="sub">Once, and it can only read. New Airlearn Raw folders then start by themselves.</span><button type="button" class="b go" data-do="setup">Connect</button>`
+    : d.error === "nofolder" ? `<b class="n">Share your folder</b><span class="sub">In Google Drive, share the folder "Airlearn UGC" as Viewer with:</span><button type="button" class="line" data-do="copy" data-t="${esc(d.email)}" style="overflow-wrap:anywhere">${esc(d.email)}</button><button type="button" class="b" data-do="lookdrive">I shared it, check again</button>`
+    : d.error ? `<b class="n">Google Drive has a problem</b><span class="sub">${esc(d.error)}</span><button type="button" class="b" data-do="lookdrive">Check again</button>`
+    : `<b class="y">Google Drive connected</b><span class="sub">Drop a new "Airlearn Raw" folder in ${esc(d.home || "Airlearn UGC")}. It starts by itself when the upload is finished.</span>`;
+  const scBox = s.from ? `<b class="y">Scripts connected</b><span class="sub">${s.from === "poster" ? `From your Poster, updated by itself${s.count ? ` (${s.count} scripts)` : ""}` : "From your scripts Google Doc, updated by itself"}</span>`
+    : `<b class="n">Scripts not connected</b><span class="sub">${esc(s.error || "")} A script file in the Drive folder also works.</span><input class="f" id="docl" placeholder="Or paste the link of your scripts Google Doc" aria-label="Link of your scripts Google Doc"><button type="button" class="b" data-do="doc">Save</button>`;
+  const prev = D.batches;
+  return `<div class="head"><h1>Auto edit</h1><span class="sub">Airlearn</span></div>
+  ${D.server.ok ? "" : `<div class="hint">The editing server isn't connected yet, so nothing can be edited.</div>`}
+  ${pushRow()}
+  ${setup ? setupBox() : ""}
+  <div class="duo"><section class="card box">${driveBox}</section><section class="card box">${scBox}</section></div>
+  ${list.length ? `<section class="card"><h2>In your Drive</h2>${list.map(f => `<div class="folder"><span><b>${esc(f.name)}</b><br><span class="sub">${f.waiting ? `${f.waiting} videos, waiting until the upload is finished` : `From ${days(f.created)}`}</span></span><button type="button" class="b" data-do="folder" data-id="${esc(f.id)}">Edit now</button></div>`).join("")}</section>` : ""}
+  <button type="button" class="card box drop" id="drop" data-do="pickfiles" style="min-height:150px"><b>${up ? `Uploading ${up.done} of ${up.n}` : "Or drop raw clips here"}</b><span class="sub">${up ? `${Math.round(up.p * 100)}%. Keep this page open until it's done.` : "or click to choose them. The videos start when they are uploaded."}</span></button><input type="file" id="files" multiple accept="video/mp4,video/quicktime,.mov,.mp4,.m4v" hidden>
+  ${prev.length ? `<section class="card"><h2>Batches</h2>${prev.map(b => `<div class="folder"><span><b>${esc(b.label)}</b><br><span class="sub">${b.state === "sent" ? `${b.clips.filter(c => c.pick === "ok").length} videos sent to your campaign manager` : b.state === "editing" ? "Being edited" : b.state === "stopped" ? "Stopped" : `${left(b)} to check`}</span></span><button type="button" class="b" data-do="open" data-id="${b.id}">Open</button></div>`).join("")}</section>` : ""}
+  <section class="card"><h2>What happens by itself</h2><div class="what"><div><b>Air code</b><br><span class="sub">Matched with your scripts</span></div><div><b>Cuts</b><br><span class="sub">Silence, stammers and frozen flips go out</span></div><div><b>Captions</b><br><span class="sub">From the script, big, with English under it</span></div><div><b>Every take</b><br><span class="sub">Filmed it 2 or 3 times? All of them are edited</span></div></div></section>`;
+}
+function setupBox() {
+  return `<section class="card"><h2>Connect Google Drive</h2><p class="sub">Claude walks you through making the key file. Then add it here. The board can only read the one folder that you share with it.</p>
+  <input type="file" id="keyfile" accept=".json,application/json" hidden><div class="two"><button type="button" class="b go" data-do="keypick">Add the key file</button><button type="button" class="b" data-do="setup">Not now</button></div></section>`;
+}
+const pushOn = () => { try { return localStorage.getItem("pushOn") === "1" && Notification.permission === "granted"; } catch (e) { return false; } };
+const pushRow = () => pushOn() || !("Notification" in window) || !("PushManager" in window) ? "" : `<section class="card rest" style="flex-direction:row"><span style="flex:1 1 240px"><b>Get a notification when your videos are ready</b></span><button type="button" class="b" data-do="push">Turn on</button></section>`;
+function backB() { return `<button type="button" class="line back" data-do="home">All batches</button>`; }
+function editing(b) {
+  const n = b.clips.length, ok = b.clips.filter(c => ["done", "failed"].includes(c.state)).length, heard = b.clips.filter(c => c.state !== "waiting").length;
+  if (b.state === "stopped") return `<div class="head"><h1>Editing stopped</h1><span class="sub">Airlearn, ${esc(b.label)}</span>${backB()}</div><section class="card"><p>${esc(b.error)}</p><button type="button" class="b go" data-do="again" data-id="${b.id}">Try again</button></section>`;
+  const step = !b.running ? D.server.error || "Waking up the editing server. This can take a minute." : ok ? "" : heard ? `Listening to your clips: ${heard} of ${n}` : "Getting your clips";
+  return `<div class="head"><h1>Editing your videos</h1><span class="sub">Airlearn, ${esc(b.label)}</span>${backB()}</div><section class="card" style="padding:28px;gap:18px"><b style="font-size:26px">${ok} of ${n} done</b>
+  <div class="bar" role="progressbar" aria-label="Videos edited" aria-valuenow="${ok}" aria-valuemin="0" aria-valuemax="${n}"><div style="width:${Math.max(2, (ok + heard * .15) / (n * 1.15) * 100)}%"></div></div>${step ? `<p>${esc(step)}</p>` : ""}
+  <p class="sub">You can close this page. ${pushOn() ? "Your phone gets a notification" : "You get a notification, if you turned them on,"} when all videos are ready.</p></section>`;
+}
+const still = (c, sm) => c.video ? `<button type="button" class="still play ${sm ? "sm" : ""}" data-do="play" data-v="${esc(c.video)}" aria-label="Watch ${esc(c.name)}"><img src="${esc(c.still)}" alt="" loading="lazy"></button>` : `<span class="still ${sm ? "sm" : ""}"></span>`;
+const title = c => c.name ? c.takes > 1 ? `${esc(c.code)}, take ${c.take}` : esc(c.name) : esc(c.file);
+function card(c) {
+  const a = (t, d, k) => `<button type="button" class="b ${k || ""}" data-do="${d}" data-id="${c.id}">${t}</button>`;
+  const btn = c.state === "failed" ? a(c.kind === "noscript" ? "Type the code" : "Try again", c.kind === "noscript" ? "fix" : "retry", "ok") + a("Skip it", "skip") : c.kind === "hook" ? a("Skip it", "skip", "ok") + a("Post anyway", "good") : c.kind === "missing" && c.takes > 1 ? a("Good", "good", "ok") + a("Skip it", "skip") : a("Good", "good", "ok") + a("Fix it", "fix");
+  const again = !["done", "failed"].includes(c.state);
+  return `<section class="card"><div class="vid">${still(c)}<div class="info"><b>${title(c)}</b>${c.tag ? `<span class="tag">${esc(c.tag)}</span>` : ""}<span>${esc(c.why)}</span></div></div>
+  ${again ? `<div class="pick"><span class="sub">Being edited again…</span></div>` : c.pick ? `<div class="pick"><b>${c.pick === "ok" ? "Approved" : "Skipped"}</b>${c.sent ? `<button type="button" class="line" data-do="fix" data-id="${c.id}">Fix it</button>` : `<button type="button" class="line" data-do="undo" data-id="${c.id}">Undo</button>`}</div>` : `<div class="two">${btn}</div>`}</section>`;
+}
+function review(b) {
+  const L = left(b), again = busyN(b), top = b.clips.filter(c => cardOf(c) || !["done", "failed"].includes(c.state)), rest = b.clips.filter(c => !top.includes(c)), restOpen = rest.filter(c => !c.pick), codes = new Set(b.clips.map(c => c.code || c.id)).size, ok = b.clips.filter(c => c.pick === "ok").length;
+  const takes = {}; rest.forEach(c => { if (c.takes > 1) (takes[c.code] ??= []).push(c.take); });
+  const tk = Object.entries(takes).map(([k, l]) => l.length > 1 ? `${l.length === 2 ? "both" : "all " + l.length} takes of ${k}` : `take ${l[0]} of ${k}`).join(", ");
+  return `<div class="head"><h1>${L ? "Your turn: " + L : again ? "Almost there" : b.state === "sent" ? "Sent" : "All checked"}</h1><span class="sub">Airlearn, ${esc(b.label)}. ${b.clips.length} videos from ${codes} scripts</span>${backB()}</div>
+  ${top.length ? `<h2>Look at these first</h2><div class="cards">${top.map(card).join("")}</div>` : ""}
+  ${rest.length ? `<h2 style="margin-top:8px">No problems found</h2><section class="card rest" style="padding:16px;flex-direction:row"><div class="strip">${rest.slice(0, 3).map(c => still(c, 1)).join("")}${rest.length > 3 ? `<button type="button" class="more" data-do="all" aria-label="Show all ${rest.length}">+${rest.length - 3}</button>` : ""}</div>
+  <div style="flex:1 1 200px"><b style="font-size:20px">${rest.length} ${rest.length === 1 ? "video" : "videos"}</b>${tk ? `<br><span class="sub">With ${esc(tk)}</span>` : ""}</div>
+  ${restOpen.length ? `<div class="strip"><button type="button" class="b" data-do="all">${listAll ? "Close the list" : "Fix one"}</button><button type="button" class="b ok" data-do="allgood" data-id="${b.id}">${restOpen.length === 1 ? "It is good" : `All ${restOpen.length} are good`}</button></div>` : `<div class="strip"><b style="color:var(--good);font-size:17px;align-self:center">${rest.every(c => c.pick === "ok") ? `All ${rest.length} approved` : "All checked"}</b><button type="button" class="b" data-do="all">${listAll ? "Close the list" : "Show them"}</button></div>`}</section>
+  ${listAll ? `<div class="cards">${rest.map(c => card({...c, why: [c.length + " seconds", ...c.fixed].join(". ") + "."})).join("")}</div>` : ""}` : ""}
+  ${!L && !again && (ok || b.state === "sent") ? `<section class="card send"><div><b style="font-size:20px">${b.state === "sent" ? `${ok} videos are with your campaign manager` : `Send ${ok} videos to your campaign manager`}</b><br><span class="sub">After their yes, they go to Ready to post in the Poster</span></div><button type="button" class="b go" data-do="send" data-id="${b.id}">Copy the link for Discord</button></section>` : ""}`;
+}
+// ---------- quick fix ----------
+async function openFix(id) { const c = await api("/clip/" + id); FX = {c, rows: c.rows, sel: 0}; drawFix(); scrollTo(0, 0); }
+const fxLen = () => Math.max(0, FX.c.length - FX.rows.filter(r => r.cut && !r.was).reduce((n, r) => n + (r.sec || 0), 0));
+function hint() { const s = fxLen(); return !FX.rows.length ? "Type the air code and I'll edit this clip with that script." : s > 25 ? "Over 25 seconds. Cut a few lines to make it shorter." : "Good length. Change what you want, then save and the video is edited again."; }
+function drawFix() {
+  const c = FX.c; FX.rows.forEach(r => r.was ??= !!r.cut);
+  $("#main").innerHTML = `<div class="head"><h1>Fix ${esc(c.name || c.file)}</h1><span class="sub">Change a caption or cut a line</span></div><div class="fix"><div class="l">
+  ${c.video ? `<video id="fxv" src="${esc(c.video)}" controls playsinline preload="metadata"></video><div style="display:flex;justify-content:space-between;font-size:17px"><span>Length</span><b id="fxl"></b></div>` : ""}
+  <label style="display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600">Air code<input class="f" id="fxc" value="${esc(c.code)}" autocapitalize="none" autocomplete="off" placeholder="air60009"></label></div>
+  <div class="r"><div class="hint" id="fxh"></div>${FX.rows.length ? `<section class="card rows">${FX.rows.map((r, i) => `<div class="row ${r.cut ? "cut" : ""}" data-i="${i}"><b>${esc(r.who)}</b><input class="f tx" aria-label="Caption" value="${esc(r.text)}"><input class="f en" aria-label="Small English line" placeholder="No small text" value="${esc(r.en)}"><button type="button" class="line" data-do="cut">${r.cut ? "Put back" : "Cut"}</button></div>`).join("")}</section>` : ""}
+  <div class="strip"><button type="button" class="b ok" style="flex:1 1 240px" data-do="save">Save and edit again</button><button type="button" class="b" data-do="leave">Back</button></div></div></div>`;
+  fxT();
+}
+function fxT() { $("#fxh").textContent = hint(); if ($("#fxl")) $("#fxl").textContent = fxLen().toFixed(1) + " seconds"; }
+document.addEventListener("input", e => { const r = e.target.closest(".row"); if (r && FX) { const x = FX.rows[+r.dataset.i]; x[e.target.classList.contains("en") ? "en" : "text"] = e.target.value; FX.dirty = true; } });
+document.addEventListener("focusin", e => { const r = e.target.closest?.(".row"); if (r && FX) { document.querySelectorAll(".row.now").forEach(x => x.classList.remove("now")); r.classList.add("now"); const v = $("#fxv"), x = FX.rows[+r.dataset.i]; if (v && v.paused && !x.was) v.currentTime = (x.t || 0) + .15; } });
+// ---------- the upload box ----------
+async function sendFiles(fs) {
+  fs = [...fs].filter(f => /\.(mp4|mov|m4v)$/i.test(f.name)); if (!fs.length) return toast("Choose your raw videos (.mp4 or .mov)"); if (up) return toast("Wait until this upload is finished");
+  const tot = fs.reduce((n, f) => n + f.size, 0), got = new Map(), out = []; up = {n: fs.length, done: 0, p: 0}; draw();
+  const prog = () => { up.p = [...got.values()].reduce((a, b) => a + b, 0) / tot; if (!FX && !open) { const d = $("#drop"); if (d) { d.children[0].textContent = `Uploading ${up.done} of ${up.n}`; d.children[1].textContent = `${Math.round(up.p * 100)}%. Keep this page open until it's done.`; } } };
+  const one = async f => { const s = await api("/up/start", {name: f.name, size: f.size}), parts = [];
+    for (let i = 0; i * s.part < f.size; i++) for (let t = 0; ; t++) try {
+      const r = await fetch(`/api/auto/up/part?key=${encodeURIComponent(s.key)}&uploadId=${encodeURIComponent(s.uploadId)}&n=${i + 1}`, {method: "PUT", headers: {"Content-Type": "application/octet-stream"}, body: f.slice(i * s.part, (i + 1) * s.part)}); if (!r.ok) throw new Error("part"); parts.push({n: i + 1, etag: (await r.json()).etag}); got.set(f, Math.min(f.size, (i + 1) * s.part)); prog(); break;
+    } catch (e) { if (t > 6) throw new Error(`${f.name} couldn't be uploaded. Check your internet and try again.`); await new Promise(r => setTimeout(r, 1500 * 2 ** t)); }
+    await api("/up/end", {key: s.key, uploadId: s.uploadId, parts}); up.done++; prog(); out[fs.indexOf(f)] = {name: f.name, key: s.key, size: f.size}; };
+  try { const q = [...fs]; await Promise.all([1, 2, 3].map(async () => { while (q.length) await one(q.shift()); })); const r = await api("/batch", {files: out, name: ""}); up = null; open = r.id; toast(`${fs.length} clips added`); } catch (e) { up = null; toast(e.message); }
+  load(true);
+}
+addEventListener("beforeunload", e => { if (up || FX?.dirty) e.preventDefault(); });
+for (const t of ["dragover", "drop", "dragleave"]) addEventListener(t, e => { const d = e.target.closest?.("#drop"); e.preventDefault(); d?.classList.toggle("over", t === "dragover"); if (t === "drop" && !FX && !open) sendFiles(e.dataTransfer.files); });
+document.addEventListener("change", async e => {
+  if (e.target.id === "files") { sendFiles(e.target.files); e.target.value = ""; }
+  if (e.target.id === "keyfile") { const f = e.target.files[0]; if (!f) return; toast("Checking the key…"); try { await api("/drive", {key: await f.text()}); setup = false; toast("Google Drive is connected"); } catch (x) { toast(x.message); } load(true); }
+});
+async function enablePush() {
+  const ios = /iPhone|iPad/.test(navigator.userAgent); if (ios && !matchMedia("(display-mode: standalone)").matches) return toast("On iPhone: tap Share, then Add to Home Screen, and open it from there.");
+  if (await Notification.requestPermission() !== "granted") return toast("Notifications weren't allowed");
+  const g = await navigator.serviceWorker.ready, {key} = await (await fetch("/api/push/key")).json(), s = atob((key + "=".repeat((4 - key.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+  const sub = await g.pushManager.getSubscription() || await g.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: Uint8Array.from(s, c => c.charCodeAt(0))});
+  await fetch("/api/push/subscribe", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({sub: sub.toJSON()})}); try { localStorage.setItem("pushOn", "1"); } catch (e) {} toast("Notifications are on");
+}
+navigator.serviceWorker?.register("/sw.js").catch(() => {});
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-do]"); if (!t) return; const id = t.dataset.id, w = t.dataset.do;
+  const go = async (f, msg) => { t.disabled = true; try { await f(); if (msg) toast(msg); } catch (x) { toast(x.message); } t.disabled = false; await load(true); };
+  if (w === "home") { open = ""; listAll = false; draw(); }
+  else if (w === "open") { open = id; listAll = false; draw(); scrollTo(0, 0); }
+  else if (w === "setup") { setup = !setup; draw(); }
+  else if (w === "keypick") $("#keyfile").click();
+  else if (w === "pickfiles") $("#files").click();
+  else if (w === "copy") { await navigator.clipboard.writeText(t.dataset.t).catch(() => {}); toast("Copied"); }
+  else if (w === "lookdrive") go(() => api("/drive/look", {}));
+  else if (w === "doc") go(() => api("/scripts", {link: $("#docl").value}), "Scripts connected");
+  else if (w === "folder") go(async () => { open = (await api("/folder", {id})).id || null; });
+  else if (w === "again") go(() => api(`/batch/${id}/again`, {}));
+  else if (w === "retry") go(() => api(`/batch/${open}/again`, {}));
+  else if (w === "push") { await enablePush().catch(x => toast("Couldn't turn it on. Try again.")); load(true); }
+  else if (w === "play") { const d = $("#dlg"), v = d.querySelector("video"); v.src = t.dataset.v; d.showModal(); v.play().catch(() => {}); }
+  else if (w === "close") $("#dlg").close();
+  else if (w === "good" || w === "skip" || w === "undo") go(() => api(`/clip/${id}/pick`, {pick: {good: "ok", skip: "skip", undo: ""}[w]}));
+  else if (w === "allgood") go(() => api(`/batch/${id}/allgood`, {}));
+  else if (w === "all") { listAll = !listAll; draw(); }
+  else if (w === "fix") openFix(id).catch(x => toast(x.message));
+  else if (w === "send") { const p = api(`/batch/${id}/send`, {}); let done = false;
+    try { if (window.ClipboardItem) { await navigator.clipboard.write([new ClipboardItem({"text/plain": p.then(r => new Blob([r.link], {type: "text/plain"}))})]); done = true; } } catch (x) {}
+    try { const r = await p; if (!done) await navigator.clipboard.writeText(r.link).catch(() => prompt("Copy this link:", r.link)); toast("Link copied"); } catch (x) { toast(x.message); } load(true); }
+  else if (w === "cut") { const r = t.closest(".row"), x = FX.rows[+r.dataset.i]; x.cut = !x.cut; FX.dirty = true; r.classList.toggle("cut", x.cut); t.textContent = x.cut ? "Put back" : "Cut"; fxT(); }
+  else if (w === "leave") { if (FX.dirty && !confirm("Go back without saving?")) return; FX = null; load(true); }
+  else if (w === "save") { t.disabled = true; try { await api(`/clip/${FX.c.id}/fix`, {code: $("#fxc").value, rows: FX.rows}); FX = null; toast("Saved. It is being edited again."); load(true); } catch (x) { toast(x.message); t.disabled = false; } }
+});
+$("#dlg").addEventListener("close", () => { const v = $("#dlg video"); v.pause(); v.removeAttribute("src"); v.load(); });
+const fx = new URLSearchParams(location.search).get("fix"); load().then(() => { if (fx) { history.replaceState(null, "", "/auto"); openFix(fx).catch(x => toast(x.message)); } });
+setInterval(() => load(), 4000);
+}
+</script></body></html>
