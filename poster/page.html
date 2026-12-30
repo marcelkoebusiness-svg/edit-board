@@ -517,7 +517,7 @@ function cardHTML(p, showTime) {
   if (p.scheduled) return `<article class="card sched${p.moved ? " moved" : ""}" ${showTime ? `draggable="true" data-file="${esc(p.order_id)}"` : ""}>
     <button class="thumb" data-play="${esc(p.key)}" aria-label="Play ${esc(title(p))}">${p.zernio && p.post_id ? `<img src="/zthumb/${encodeURIComponent(p.post_id)}" alt="" loading="lazy">` : thumbHTML(p.file, p.posted_dir)}${tag}<span class="play"></span></button>
     <div class="body">
-      <div class="code"><span class="fname">${esc(title(p))}</span> <em class="schedtag">${p.moved ? "Gets a new time" : "Already scheduled"}</em></div>
+      <div class="code"><span class="fname">${esc(title(p))}</span> <em class="schedtag">${S.paused ? "⏸ On hold (paused)" : p.moved ? "Gets a new time" : "Already scheduled"}</em></div>
       <p class="cap">Caption was set when it was scheduled.</p>
       ${p.notes.map(n => `<p class="note">${esc(n)}</p>`).join("")}
     </div></article>`;
