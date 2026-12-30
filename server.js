@@ -33,6 +33,7 @@ async function db() {
   await pool.query(`CREATE TABLE IF NOT EXISTS docs (coll TEXT NOT NULL, id TEXT NOT NULL, data TEXT, rev BIGINT NOT NULL,
     deleted BOOLEAN NOT NULL DEFAULT FALSE, PRIMARY KEY (coll, id))`);
   await pool.query(`CREATE TABLE IF NOT EXISTS files (key TEXT PRIMARY KEY, name TEXT, size BIGINT, type TEXT, by_user TEXT, created TEXT)`);
+  await pool.query(`ALTER TABLE files ADD COLUMN IF NOT EXISTS preview TEXT`).catch(() => {});
   const r = await pool.query("SELECT MAX(rev) AS m FROM docs");
   REV = Number(r.rows[0].m || 0);
   return pool;
@@ -335,6 +336,7 @@ app.post("/api/upload/complete", need(), needR2, async (req, res) => {
   await r2.send(new CompleteMultipartUploadCommand({ Bucket: BUCKET, Key: key, UploadId: uploadId,
     MultipartUpload: { Parts: (parts || []).map(p => ({ PartNumber: p.n, ETag: p.etag })).sort((a, b) => a.PartNumber - b.PartNumber) } }));
   res.json({ ok: true, key });
+  makePreview(key);
 });
 app.post("/api/upload/abort", need(), needR2, async (req, res) => {
   const { key, uploadId } = req.body || {};
@@ -342,12 +344,73 @@ app.post("/api/upload/abort", need(), needR2, async (req, res) => {
   await (await db()).query("DELETE FROM files WHERE key = $1", [key]);
   res.json({ ok: true });
 });
+// iPhone videos (.MOV, HEVC) don't play in Chrome on Windows, so each upload also gets a normal H.264 .mp4 copy to watch.
+// "preview" in the files table: the copy's R2 key, "-" = the original already plays everywhere, "x" = couldn't convert.
+const { spawn } = require("child_process");
+const fsp = require("fs/promises"), osm = require("os"), pathm = require("path");
+let FFMPEG = null; try { FFMPEG = require("ffmpeg-static"); } catch { }
+const VIDEXT = /\.(mov|mp4|m4v|hevc|mkv|avi|3gp|webm)$/i;
+const PV = { queue: [], busy: false, active: new Set() };
+function ff(args) {
+  return new Promise(ok => { const p = spawn(FFMPEG, args); let err = "";
+    p.stderr.on("data", d => { err = (err + d).slice(-20000); }); p.on("close", code => ok({ code, err })); p.on("error", e => ok({ code: -1, err: String(e) })); });
+}
+function makePreview(key) {
+  if (!FFMPEG || !r2 || PV.active.has(key)) return;
+  PV.active.add(key); PV.queue.push(key); pvNext();
+}
+async function pvNext() {
+  if (PV.busy || !PV.queue.length) return;
+  PV.busy = true;
+  const key = PV.queue.shift();
+  const dir = await fsp.mkdtemp(pathm.join(osm.tmpdir(), "pv-"));
+  try {
+    const p = await db();
+    const f = (await p.query("SELECT name, preview FROM files WHERE key = $1", [key])).rows[0];
+    if (f && !f.preview && VIDEXT.test(f.name || "")) {
+      const src = pathm.join(dir, "in"), out = pathm.join(dir, "out.mp4");
+      const obj = await r2.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
+      await fsp.writeFile(src, obj.Body);
+      const probe = (await ff(["-hide_banner", "-i", src])).err;
+      const vcodec = (probe.match(/Video: (\w+)/) || [, ""])[1];
+      const acodec = (probe.match(/Audio: (\w+)/) || [, ""])[1];
+      let mark = "-";
+      if (vcodec && !(vcodec === "h264" && /\.(mp4|m4v)$/i.test(f.name) && (!acodec || acodec === "aac" || acodec === "mp3"))) {
+        const r = await ff(["-hide_banner", "-y", "-i", src, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+          "-vf", "scale='if(gt(iw,ih),min(1920,iw),-2)':'if(gt(iw,ih),-2,min(1920,ih))',format=yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out]);
+        if (r.code === 0) {
+          const pkey = "pv/" + key.replace(/\.[^./]+$/, "") + ".mp4";
+          await r2.send(new PutObjectCommand({ Bucket: BUCKET, Key: pkey, Body: await fsp.readFile(out), ContentType: "video/mp4" }));
+          mark = pkey;
+        } else { mark = "x"; console.error("preview failed", key, r.err.slice(-400)); }
+      }
+      await p.query("UPDATE files SET preview = $1 WHERE key = $2", [mark, key]);
+    }
+  } catch (e) { console.error("preview:", key, e.message); }
+  finally { await fsp.rm(dir, { recursive: true, force: true }).catch(() => {}); PV.active.delete(key); PV.busy = false; pvNext(); }
+}
+// once after start: make copies for older iPhone uploads (newest first)
+setTimeout(async () => {
+  try { const rows = (await (await db()).query("SELECT key, name FROM files WHERE preview IS NULL ORDER BY created DESC")).rows;
+    rows.filter(r => /\.(mov|hevc|mkv|avi|3gp)$/i.test(r.name || "")).forEach(r => makePreview(r.key)); } catch (e) { console.error("preview sweep:", e.message); }
+}, 20000);
+app.get("/api/preview/*key", need(), async (req, res) => {
+  const key = req.params.key.join ? req.params.key.join("/") : req.params.key;
+  const f = (await (await db()).query("SELECT preview FROM files WHERE key = $1", [key])).rows[0];
+  if (!f) return res.status(404).json({ error: "Not found" });
+  if (!f.preview) makePreview(key);
+  res.json({ state: !f.preview ? "making" : f.preview === "x" ? "failed" : "ready" });
+});
+
 // watch or download a file: a short-lived link straight to R2
 async function fileLink(req, res) {
-  const key = req.params.key.join ? req.params.key.join("/") : req.params.key;
-  const f = (await (await db()).query("SELECT name FROM files WHERE key = $1", [key])).rows[0];
+  let key = req.params.key.join ? req.params.key.join("/") : req.params.key;
+  const f = (await (await db()).query("SELECT name, preview FROM files WHERE key = $1", [key])).rows[0];
   if (!f) return res.status(404).send("Not found");
   const dl = req.query.dl ? `attachment; filename="${safeName(f.name)}"` : undefined;
+  if (!dl && f.preview && f.preview.startsWith("pv/")) {     // watching: the copy that plays everywhere
+    return res.redirect(302, await getSignedUrl(r2, new GetObjectCommand({ Bucket: BUCKET, Key: f.preview, ResponseContentDisposition: "inline", ResponseContentType: "video/mp4" }), { expiresIn: 3 * 3600 }));
+  }
   const ext = (String(f.name).match(/\.(\w+)$/) || [, ""])[1].toLowerCase();
   const type = dl ? undefined : { mp4: "video/mp4", m4v: "video/mp4", mov: "video/mp4", webm: "video/webm", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav" }[ext];
   const url = await getSignedUrl(r2, new GetObjectCommand({ Bucket: BUCKET, Key: key, ResponseContentDisposition: dl || (type ? "inline" : undefined), ResponseContentType: type }), { expiresIn: 3 * 3600 });
