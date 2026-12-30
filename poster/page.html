@@ -299,6 +299,9 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .tablink.eb{font-weight:600}
 .slot-empty.dropover{border-color:var(--go);background:color-mix(in srgb,var(--go) 14%,transparent);color:var(--ink)}
 .postnow{margin-top:8px;width:100%;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:7px 10px;font:inherit;font-weight:600;font-size:13px;cursor:pointer}.postnow:hover{border-color:var(--go);color:var(--go)}
+#pauseBar .pausebox{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:8px 0;color:var(--mid);font-size:14px}
+#pauseBar .pausebox.on{border:2px solid #f5b400;background:rgba(245,180,0,.1);border-radius:16px;padding:16px 18px;color:var(--ink)}
+#pauseBar .pausebox.on b{font-size:18px}#pauseBar .pausebox.on p{margin:4px 0 0;color:var(--mid)}
 </style>
 <link rel="stylesheet" href="/look.css">
 </head>
@@ -718,8 +721,30 @@ function slotTime(s) {
   return String(Math.floor(t / 60) % 24).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
 }
 
+function pauseBanner() {
+  let el = $("#pauseBar");
+  if (!el) { el = document.createElement("div"); el.id = "pauseBar"; $("#main").before(el); }
+  const pz = S.paused, name = S.brand || "This campaign";
+  el.innerHTML = pz
+    ? `<div class="pausebox on"><div><b>⏸ ${esc(name)} is paused</b><p>${pz.count} scheduled ${pz.count === 1 ? "post is" : "posts are"} on hold as drafts in Zernio. Nothing gets posted and nothing new can be scheduled.</p></div><button type="button" class="go" id="resumeBtn">▶ Resume posting</button></div>`
+    : `<div class="pausebox"><span>Need to stop posting for ${esc(name)} for a while?</span><button type="button" class="ghost" id="pauseBtn">⏸ Pause ${esc(name)}</button></div>`;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest && e.target.closest("#pauseBtn, #resumeBtn"); if (!b) return;
+  const pausing = b.id === "pauseBtn";
+  if (pausing && !confirm(`Pause ${S.brand}? Every post that hasn't gone out yet goes back to a draft in Zernio. Nothing is deleted, and Resume puts them back.`)) return;
+  b.disabled = true; b.textContent = pausing ? "Pausing…" : "Resuming…";
+  const r = await fetch((pausing ? "/api/pause" : "/api/resume") + "?c=" + encodeURIComponent(CID), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({c: CID})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) alert(j.error || "That didn't work. Try again.");
+  else alert(pausing ? `Paused. ${j.paused} scheduled ${j.paused === 1 ? "post is" : "posts are"} on hold.${(j.errors || []).length ? " Some couldn't be paused: " + j.errors[0] : ""}`
+                     : `Resumed. ${j.resumed} ${j.resumed === 1 ? "post is" : "posts are"} back on the schedule, moved forward by the time you were paused.${(j.errors || []).length ? " Some couldn't: " + j.errors[0] : ""}`);
+  load();
+});
 function setBar() {
+  pauseBanner();
   const fresh = S.plan.filter(p => !p.scheduled), n = fresh.length, go = $("#go");
+  if (S.paused) { go.className = "go"; go.disabled = true; go.textContent = "Paused"; $("#barTitle").textContent = `${S.brand} is paused`; $("#barSub").textContent = "Resume it at the top of the page to schedule again."; return; }
   const moves = S.plan.filter(p => p.scheduled && p.moved).length;
   const blocked = S.issues.some(i => i.level === "error") || (S.connection.state === "error");
   go.className = "go";
