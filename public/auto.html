@@ -82,7 +82,7 @@ function home() {
   const driveBox = !d.connected ? `<b>Connect Google Drive</b><span class="sub">Once, and it can only read. New Airlearn Raw folders then start by themselves.</span><button type="button" class="b go" data-do="setup">Connect</button>`
     : d.error === "nofolder" ? `<b class="n">Share your folder</b><span class="sub">In Google Drive, share the folder "Airlearn UGC" as Viewer with:</span><button type="button" class="line" data-do="copy" data-t="${esc(d.email)}" style="overflow-wrap:anywhere">${esc(d.email)}</button><button type="button" class="b" data-do="lookdrive">I shared it, check again</button>`
     : d.error ? `<b class="n">Google Drive has a problem</b><span class="sub">${esc(d.error)}</span><button type="button" class="b" data-do="lookdrive">Check again</button>`
-    : `<b class="y">Google Drive connected</b><span class="sub">Drop a new "Airlearn Raw" folder in ${esc(d.home || "Airlearn UGC")}. It starts by itself when the upload is finished.</span>`;
+    : `<b class="y">Google Drive connected</b><span class="sub">Drop a new "Airlearn Raw" folder in ${esc(d.home || "Airlearn UGC")}. It starts by itself when the upload is finished.</span><button type="button" class="line" data-do="driveoff">Disconnect</button>`;
   const scBox = s.from ? `<b class="y">Scripts connected</b><span class="sub">${s.from === "poster" ? `From your Poster, updated by itself${s.count ? ` (${s.count} scripts)` : ""}` : "From your scripts Google Doc, updated by itself"}</span>`
     : `<b class="n">Scripts not connected</b><span class="sub">${esc(s.error || "")} A script file in the Drive folder also works.</span><input class="f" id="docl" placeholder="Or paste the link of your scripts Google Doc" aria-label="Link of your scripts Google Doc"><button type="button" class="b" data-do="doc">Save</button>`;
   const prev = D.batches;
@@ -187,6 +187,8 @@ document.addEventListener("click", async e => {
   else if (w === "lookdrive") go(() => api("/drive/look", {}));
   else if (w === "doc") go(() => api("/scripts", {link: $("#docl").value}), "Scripts connected");
   else if (w === "folder") go(async () => { open = (await api("/folder", {id})).id || null; });
+  else if (w === "driveoff") { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = "Sure? Press again"; setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.textContent = "Disconnect"; } }, 5000); return; }
+    go(() => api("/drive/off", {}), "Google Drive is disconnected. Your files are untouched."); }
   else if (w === "cancel") { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = "Sure? Press again"; setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.textContent = "Cancel this batch"; } }, 5000); return; }
     go(async () => { await api(`/batch/${id}/cancel`, {}); open = ""; listAll = false; }, "Cancelled. Your clips in Google Drive are still there."); }
   else if (w === "again") go(() => api(`/batch/${id}/again`, {}));
