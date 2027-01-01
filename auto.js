@@ -95,7 +95,7 @@ module.exports = function auto(app, { db, need, needR2, r2Config, BUCKET, sendPu
     if (!fresh.length) { if (force) no("There are no new videos in that folder."); return null; }
     if (!force && !(same && whole && Date.now() - f.since >= SETTLE)) return null;
     if (!whole) no("Some videos in that folder are still uploading. Try again in a few minutes.");
-    const seen = new Set((await all("clip")).map(c => c.src && c.src.md5).filter(Boolean)), use = [], here = new Set();
+    const seen = new Set((await all("clip")).filter(c => !c.cancelled).map(c => c.src && c.src.md5).filter(Boolean)), use = [], here = new Set();
     for (const x of fresh.sort((a, b) => a.createdTime.localeCompare(b.createdTime) || a.name.localeCompare(b.name))) if (!here.has(x.md5Checksum) && (force || !seen.has(x.md5Checksum))) { here.add(x.md5Checksum); use.push(x); }
     f.taken.push(...fresh.map(x => x.id)); f.waiting = 0; await put("folder", f.id, f);
     if (!use.length) return null;
@@ -161,7 +161,7 @@ module.exports = function auto(app, { db, need, needR2, r2Config, BUCKET, sendPu
     p.caps = caps; p.who = who; return p;
   }
   async function takeName(code, me) {
-    const used = new Set((await all("clip")).filter(c => c.id !== me && c.name && !["skip"].includes(c.pick) && Date.now() - new Date(c.created) < 60 * 864e5).map(c => c.name));
+    const used = new Set((await all("clip")).filter(c => c.id !== me && c.name && !c.cancelled && !["skip"].includes(c.pick) && Date.now() - new Date(c.created) < 60 * 864e5).map(c => c.name));
     let n = 1, name = code; while (used.has(name)) name = `${code}_V${++n}`; return name;
   }
   async function rebuild(c, extra) { await put("job", nid(), { type: "one", batch: c.batch, clip: c.id, state: "queued", created: now(), tries: 0, ...extra }); wake(); }
@@ -304,7 +304,15 @@ module.exports = function auto(app, { db, need, needR2, r2Config, BUCKET, sendPu
       for (const c of cs.filter(c => c.state === "failed" && !c.noscript)) await put("clip", c.id, { ...c, state: c.base ? "planned" : "waiting", error: "" });
       await put("batch", id, { ...b, state: "editing", error: "" }); if (!(await all("job")).some(j => j.batch === id && j.type === "batch")) await put("job", nid(), { type: "batch", batch: id, state: "queued", created: now(), tries: 0 }); wake();
     } else if (what === "allgood") { for (const c of cs) if (c.state === "done" && !c.pick && !isOpenCard(c) && !c.refixed) await put("clip", c.id, { ...c, pick: "ok" }); }
-    else if (what === "hide") await put("batch", id, { ...b, hidden: true });
+    else if (what === "cancel") {
+      // stops it, takes it off the page and frees the names; the clips in Google Drive are never touched
+      if (b.share || cs.some(c => c.doc)) no("This batch is already with your campaign manager.");
+      for (const j of await all("job")) if (j.batch === id) await del("job", j.id);
+      const ids = new Set(cs.map(c => c.src && c.src.kind === "drive" && c.src.id).filter(Boolean));
+      for (const c of cs) await put("clip", c.id, { ...c, cancelled: now() });
+      for (const f of await all("folder")) if (!f.auto && f.taken.some(x => ids.has(x))) await put("folder", f.id, { ...f, taken: f.taken.filter(x => !ids.has(x)) });
+      await put("batch", id, { ...b, state: "cancelled", hidden: true }); drive.folders = drive.folders.map(f => ({ ...f, started: f.auto ? f.started : 0 })); lastLook = 0;
+    }
     else if (what === "send") {
       if (cs.some(c => !c.pick && c.state === "done" || c.state === "failed" && !c.pick || !["done", "failed"].includes(c.state))) no("Check every video first.");
       const ok = cs.filter(c => c.pick === "ok" && c.video).sort((x, y) => x.name.localeCompare(y.name, "en", { numeric: true })); if (!ok.length) no("There are no approved videos in this batch.");
@@ -337,5 +345,6 @@ module.exports = function auto(app, { db, need, needR2, r2Config, BUCKET, sendPu
   async function reopen(c) { const b = await get("batch", c.batch); if (b.state === "ready" || b.state === "stopped") await put("batch", c.batch, { ...b, state: "ready" }); }
 
   // raw clips from the upload box are deleted two weeks after their batch was made
+  setInterval(() => inTurn(async () => { for (const c of await all("clip")) if (c.cancelled && Date.now() - new Date(c.cancelled) > 7 * 864e5) { for (const k of [c.video, c.still, c.src && c.src.kind === "r2" && !c.src.gone && c.src.key]) if (k) await dropFile(k); await del("clip", c.id); } }).catch(() => {}), 6 * 3600e3).unref();
   setInterval(() => inTurn(async () => { for (const c of await all("clip")) if (c.src && c.src.kind === "r2" && !c.src.gone && Date.now() - new Date(c.created) > 14 * 864e5) { await dropFile(c.src.key); await put("clip", c.id, { ...c, src: { ...c.src, gone: true } }); } }).catch(() => {}), 6 * 3600e3).unref();
 };

@@ -17,7 +17,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cu
 .test{background:var(--warnbg);color:var(--warn);text-align:center;font-weight:600;padding:10px 16px;font-size:15px}
 main{max-width:1120px;margin:0 auto;padding:32px 20px 56px;display:flex;flex-direction:column;gap:20px}
 h1{margin:0;font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.1}h2{margin:0;font-size:20px}p{margin:0}
-.sub{color:var(--mid)}.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}.head .back{margin-left:auto}
+.sub{color:var(--mid)}.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}.head .back{margin-left:auto}.head .back+.back{margin-left:0}
 .b{border:0;border-radius:14px;padding:14px 20px;min-height:52px;font-weight:700;font-size:17px;background:var(--soft)}.b.go{background:var(--go);color:var(--goink)}.b.ok{background:var(--good);color:var(--goodink)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:12px}
 .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
@@ -102,7 +102,7 @@ function setupBox() {
 }
 const pushOn = () => { try { return localStorage.getItem("pushOn") === "1" && Notification.permission === "granted"; } catch (e) { return false; } };
 const pushRow = () => pushOn() || !("Notification" in window) || !("PushManager" in window) ? "" : `<section class="card rest" style="flex-direction:row"><span style="flex:1 1 240px"><b>Get a notification when your videos are ready</b></span><button type="button" class="b" data-do="push">Turn on</button></section>`;
-function backB() { return `<button type="button" class="line back" data-do="home">All batches</button>`; }
+function backB() { const b = batch(); return `${b && b.state !== "sent" ? `<button type="button" class="line back" data-do="cancel" data-id="${b.id}">Cancel this batch</button>` : ""}<button type="button" class="line back" data-do="home">All batches</button>`; }
 function editing(b) {
   const n = b.clips.length, ok = b.clips.filter(c => ["done", "failed"].includes(c.state)).length, heard = b.clips.filter(c => c.state !== "waiting").length, planned = b.clips.filter(c => !["waiting", "heard"].includes(c.state)).length;
   if (b.state === "stopped") return `<div class="head"><h1>Editing stopped</h1><span class="sub">Airlearn, ${esc(b.label)}</span>${backB()}</div><section class="card"><p>${esc(b.error)}</p><button type="button" class="b go" data-do="again" data-id="${b.id}">Try again</button></section>`;
@@ -187,6 +187,8 @@ document.addEventListener("click", async e => {
   else if (w === "lookdrive") go(() => api("/drive/look", {}));
   else if (w === "doc") go(() => api("/scripts", {link: $("#docl").value}), "Scripts connected");
   else if (w === "folder") go(async () => { open = (await api("/folder", {id})).id || null; });
+  else if (w === "cancel") { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = "Sure? Press again"; setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.textContent = "Cancel this batch"; } }, 5000); return; }
+    go(async () => { await api(`/batch/${id}/cancel`, {}); open = ""; listAll = false; }, "Cancelled. Your clips in Google Drive are still there."); }
   else if (w === "again") go(() => api(`/batch/${id}/again`, {}));
   else if (w === "retry") go(() => api(`/batch/${open}/again`, {}));
   else if (w === "push") { await enablePush().catch(x => toast("Couldn't turn it on. Try again.")); load(true); }
