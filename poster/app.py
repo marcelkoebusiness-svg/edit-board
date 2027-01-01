@@ -136,6 +136,103 @@ def plan_for(cid, date, tm, skip=True, refresh=False):
     return data, data["campaign_settings"]
 
 
+# ---------- pause a campaign (e.g. the brand ran out of budget) ----------
+PAUSE_FILE = os.path.join(engine.ROOT, "app", "paused.json")
+
+
+def load_paused():
+    try:
+        with open(PAUSE_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_paused(d):
+    tmp = PAUSE_FILE + ".part"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=1)
+    os.replace(tmp, PAUSE_FILE)
+
+
+def pause_campaign(cid):
+    """Every post of this campaign that hasn't gone out yet goes back to a draft in Zernio (nothing is deleted)."""
+    cid = cid or "airlearn"
+    key = engine.load_key()
+    if not key:
+        raise ValueError("Zernio isn't connected.")
+    allp = load_paused()
+    held = (allp.get(cid) or {}).get("posts", [])
+    seen = {x["id"] for x in held}
+    now = engine.dt.datetime.now(engine.dt.timezone.utc)
+    errors = []
+    for e in engine.load_log():
+        if (e.get("campaign") or "airlearn") != cid:
+            continue
+        for pid in str(e.get("post_id") or "").split(","):
+            pid = pid.strip()
+            if not pid or pid == "?" or pid in seen:
+                continue
+            try:
+                w = engine.dt.datetime.fromisoformat(str(e.get("when", "")).replace("Z", "+00:00"))
+                if w.tzinfo is None:
+                    w = w.replace(tzinfo=engine.ZoneInfo(engine.load_settings()["timezone"]))
+            except ValueError:
+                continue
+            if w <= now:
+                continue
+            try:
+                post = engine._call("GET", f"/posts/{pid}", key, tries=2)
+                post = post.get("post", post)
+                if str(post.get("status") or "").lower() != "scheduled":
+                    continue
+                engine._call("PUT", f"/posts/{pid}", key, {"isDraft": True}, tries=2)
+                held.append({"id": pid, "when": str(post.get("scheduledFor") or w.isoformat()), "tz": post.get("timezone") or ""})
+                seen.add(pid)
+            except Exception as err:  # noqa
+                errors.append(str(err)[:120])
+    allp[cid] = {"at": now.isoformat(), "posts": held}
+    save_paused(allp)
+    return {"paused": len(held), "errors": errors}
+
+
+def resume_campaign(cid):
+    """Puts the held posts back on the schedule, moved forward by as long as the pause lasted (same order and spacing)."""
+    cid = cid or "airlearn"
+    key = engine.load_key()
+    allp = load_paused()
+    pz = allp.get(cid)
+    if not pz:
+        return {"resumed": 0}
+    now = engine.dt.datetime.now(engine.dt.timezone.utc)
+    shift = now - engine.dt.datetime.fromisoformat(pz["at"])
+    left, done, errors = [], 0, []
+    log = engine.load_log()
+    for x in sorted(pz.get("posts", []), key=lambda x: x["when"]):
+        try:
+            w = engine.dt.datetime.fromisoformat(x["when"].replace("Z", "+00:00"))
+            if w.tzinfo is None:
+                w = w.replace(tzinfo=engine.dt.timezone.utc)
+            nw = max(w + shift, now + engine.dt.timedelta(minutes=15))
+            body = {"isDraft": False, "scheduledFor": nw.astimezone(engine.dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+            engine._call("PUT", f"/posts/{x['id']}", key, body, tries=2)
+            done += 1
+            for e in log:
+                if x["id"] in str(e.get("post_id") or "").split(","):
+                    tz = engine.ZoneInfo(engine.load_settings()["timezone"])
+                    e["when"] = nw.astimezone(tz).isoformat()
+        except Exception as err:  # noqa
+            left.append(x)
+            errors.append(str(err)[:120])
+    engine.save_log(log)
+    if left:
+        allp[cid] = {**pz, "posts": left}
+    else:
+        allp.pop(cid, None)
+    save_paused(allp)
+    return {"resumed": done, "errors": errors}
+
+
 def state(cid, date=None, tm=None, refresh=False):
     key = engine.load_key()
     if tm == "now":   # "Now" button: today, starting as soon as possible
@@ -155,6 +252,8 @@ def state(cid, date=None, tm=None, refresh=False):
     except OSError:
         data["ready"] = {"drive": False, "folder": False, "files": []}
     data["today"] = engine.dt.datetime.now(engine.ZoneInfo(data["timezone"])).date().isoformat()
+    pz = load_paused().get(data["campaign"])
+    data["paused"] = {"at": pz["at"], "count": len(pz.get("posts", []))} if pz else None
     return data
 
 
@@ -437,6 +536,8 @@ def posted_dir(cid, sub):
 
 def post_now(cid, date, tm, vkey):
     """One video out right away (a few minutes from now) on the account it sits on, even past the 5-a-day limit."""
+    if (cid or "airlearn") in load_paused():
+        raise ValueError("This campaign is paused. Resume it first.")
     key = engine.load_key()
     if not key:
         raise ValueError("Add your Zernio key in Settings first.")
@@ -917,6 +1018,15 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(post_now(cid, body.get("date"), body.get("time"), body.get("key", "")))
                 except (ValueError, engine.ZernioError) as e:
                     self._json({"error": str(e)}, 400)
+                return
+            if u.path in ("/api/pause", "/api/resume"):
+                try:
+                    self._json(pause_campaign(cid) if u.path == "/api/pause" else resume_campaign(cid))
+                except (ValueError, engine.ZernioError) as e:
+                    self._json({"error": str(e)}, 400)
+                return
+            if u.path == "/api/post" and (cid or "airlearn") in load_paused():
+                self._json({"error": "This campaign is paused. Resume it first."}, 400)
                 return
             if u.path == "/api/post":
                 if not STATE["running"]:

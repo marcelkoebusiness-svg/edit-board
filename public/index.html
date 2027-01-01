@@ -2137,7 +2137,23 @@ function openPopup(p, title) {
     : `<video src="${esc(playUrl(p.src))}" crossorigin="anonymous" controls autoplay playsinline></video><p class="hint lbno" hidden>This video can't play in the browser. Use Download.</p>`;
   lb.innerHTML = `<div class="lbin">${head}${body}</div>`;
   lb.hidden = false;
-  const vid = lb.querySelector("video"); if (vid) vid.addEventListener("error", () => { lb.querySelector(".lbno").hidden = false; });
+  const vid = lb.querySelector("video");
+  if (vid) vid.addEventListener("error", async () => {
+    const no = lb.querySelector(".lbno"); if (!no) return;
+    if (vid.dataset.retried) { no.hidden = false; no.textContent = "This video can't play in the browser. Use Download."; return; }
+    vid.dataset.retried = "1";
+    const m = String(p.src).match(/\/(?:f|_blob)\/([^?#]+)/);
+    if (!m) { no.hidden = false; return; }
+    // iPhone video: the board makes a version that plays here; wait for it
+    no.hidden = false; no.textContent = "Making a version that plays here… (about a minute)";
+    for (let i = 0; i < 60 && !lb.hidden && lb.contains(vid); i++) {
+      const j = await fetch("/api/preview/" + m[1]).then(r => r.json()).catch(() => ({}));
+      if (j.state === "ready") { no.hidden = true; vid.src = p.src.split("#")[0] + (p.src.includes("?") ? "&" : "?") + "p=" + Date.now(); vid.play().catch(() => {}); return; }
+      if (j.state === "failed" || !j.state) break;
+      await new Promise(r => setTimeout(r, 5000));
+    }
+    no.textContent = "This video can't play in the browser. Use Download.";
+  });
 }
 document.addEventListener("click", e => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return;          // ⌘-click still opens a new tab
