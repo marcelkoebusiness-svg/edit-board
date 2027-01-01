@@ -104,11 +104,11 @@ const pushOn = () => { try { return localStorage.getItem("pushOn") === "1" && No
 const pushRow = () => pushOn() || !("Notification" in window) || !("PushManager" in window) ? "" : `<section class="card rest" style="flex-direction:row"><span style="flex:1 1 240px"><b>Get a notification when your videos are ready</b></span><button type="button" class="b" data-do="push">Turn on</button></section>`;
 function backB() { return `<button type="button" class="line back" data-do="home">All batches</button>`; }
 function editing(b) {
-  const n = b.clips.length, ok = b.clips.filter(c => ["done", "failed"].includes(c.state)).length, heard = b.clips.filter(c => c.state !== "waiting").length;
+  const n = b.clips.length, ok = b.clips.filter(c => ["done", "failed"].includes(c.state)).length, heard = b.clips.filter(c => c.state !== "waiting").length, planned = b.clips.filter(c => !["waiting", "heard"].includes(c.state)).length;
   if (b.state === "stopped") return `<div class="head"><h1>Editing stopped</h1><span class="sub">Airlearn, ${esc(b.label)}</span>${backB()}</div><section class="card"><p>${esc(b.error)}</p><button type="button" class="b go" data-do="again" data-id="${b.id}">Try again</button></section>`;
-  const step = !b.running ? D.server.error || "Waking up the editing server. This can take a minute." : ok ? "" : heard ? `Listening to your clips: ${heard} of ${n}` : "Getting your clips";
+  const step = !b.running ? D.server.error || "Waking up the editing server. This can take a minute." : ok || planned === n ? "Making the videos" : planned ? `Planning the cuts and captions: ${planned} of ${n}` : heard === n ? "Finding the script for every clip" : heard ? `Listening to your clips: ${heard} of ${n}` : "Getting your clips";
   return `<div class="head"><h1>Editing your videos</h1><span class="sub">Airlearn, ${esc(b.label)}</span>${backB()}</div><section class="card" style="padding:28px;gap:18px"><b style="font-size:26px">${ok} of ${n} done</b>
-  <div class="bar" role="progressbar" aria-label="Videos edited" aria-valuenow="${ok}" aria-valuemin="0" aria-valuemax="${n}"><div style="width:${Math.max(2, (ok + heard * .15) / (n * 1.15) * 100)}%"></div></div>${step ? `<p>${esc(step)}</p>` : ""}
+  <div class="bar" role="progressbar" aria-label="Videos edited" aria-valuenow="${ok}" aria-valuemin="0" aria-valuemax="${n}"><div style="width:${Math.max(2, (ok + heard * .15 + planned * .25) / (n * 1.4) * 100)}%"></div></div>${step ? `<p>${esc(step)}</p>` : ""}
   <p class="sub">You can close this page. ${pushOn() ? "Your phone gets a notification" : "You get a notification, if you turned them on,"} when all videos are ready.</p></section>`;
 }
 const still = (c, sm) => c.video ? `<button type="button" class="still play ${sm ? "sm" : ""}" data-do="play" data-v="${esc(c.video)}" aria-label="Watch ${esc(c.name)}"><img src="${esc(c.still)}" alt="" loading="lazy"></button>` : `<span class="still ${sm ? "sm" : ""}"></span>`;
